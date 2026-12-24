@@ -1,0 +1,246 @@
+[0/1] Planning build
+Building for debugging...
+[0/12] Write sources
+[1/14] Write swift-version--178D9C449619AEA.txt
+[3/18] Emitting module FocusLockCoreTests
+[4/18] Compiling FocusLockCoreTests DomainRulesTests.swift
+[5/18] Compiling FocusLockCoreTests ExtensionSupportTests.swift
+[6/18] Compiling FocusLockCoreTests SessionEngineTests.swift
+/home/runner/work/Focus-Lock/Focus-Lock/Tests/FocusLockCoreTests/SessionEngineTests.swift:81:22: warning: result of call to 'rebaseAfterReboot(_:clock:)' is unused
+ 79 |         XCTAssertEqual(info.remaining, 3500, accuracy: 0.5, "negative offline delta is clamped to zero")
+ 80 |         XCTAssertTrue(info.wallClockMovedBackward)
+ 81 |         SessionClock.rebaseAfterReboot(&record, clock: clock)
+    |                      `- warning: result of call to 'rebaseAfterReboot(_:clock:)' is unused
+ 82 |         clock.advance(seconds: 200)
+ 83 |         XCTAssertEqual(SessionClock.remaining(for: record, clock: clock).remaining, 3300, accuracy: 0.5)
+[7/18] Compiling FocusLockCoreTests StoreAndHealthTests.swift
+/home/runner/work/Focus-Lock/Focus-Lock/Tests/FocusLockCoreTests/SessionEngineTests.swift:81:22: warning: result of call to 'rebaseAfterReboot(_:clock:)' is unused
+ 79 |         XCTAssertEqual(info.remaining, 3500, accuracy: 0.5, "negative offline delta is clamped to zero")
+ 80 |         XCTAssertTrue(info.wallClockMovedBackward)
+ 81 |         SessionClock.rebaseAfterReboot(&record, clock: clock)
+    |                      `- warning: result of call to 'rebaseAfterReboot(_:clock:)' is unused
+ 82 |         clock.advance(seconds: 200)
+ 83 |         XCTAssertEqual(SessionClock.remaining(for: record, clock: clock).remaining, 3300, accuracy: 0.5)
+[8/18] Compiling FocusLockCoreTests SchedulerTests.swift
+[9/18] Compiling FocusLockCoreTests ServiceTests.swift
+[10/19] Compiling FocusLockCoreTests TestSupport.swift
+[11/20] /home/runner/work/Focus-Lock/Focus-Lock/.build/x86_64-unknown-linux-gnu/debug/FocusLockPackageDiscoveredTests.derived/all-discovered-tests.swift
+[12/20] Write sources
+[13/20] Wrapping AST for FocusLockCoreTests for debugging
+[15/23] Emitting module FocusLockPackageDiscoveredTests
+[16/23] Compiling FocusLockPackageDiscoveredTests FocusLockCoreTests.swift
+[17/23] Compiling FocusLockPackageDiscoveredTests all-discovered-tests.swift
+[18/24] /home/runner/work/Focus-Lock/Focus-Lock/.build/x86_64-unknown-linux-gnu/debug/FocusLockPackageTests.derived/runner.swift
+[19/24] Write sources
+[20/24] Wrapping AST for FocusLockPackageDiscoveredTests for debugging
+[22/26] Emitting module FocusLockPackageTests
+[23/26] Compiling FocusLockPackageTests runner.swift
+[24/27] Wrapping AST for FocusLockPackageTests for debugging
+[25/27] Write Objects.LinkFileList
+[26/27] Linking FocusLockPackageTests.xctest
+Build complete! (2.90s)
+Test Suite 'All tests' started at 2026-12-24 08:00:13.358
+Test Suite 'debug.xctest' started at 2026-12-24 08:00:13.363
+Test Suite 'DependencyDiscoveryTests' started at 2026-12-24 08:00:13.363
+Test Case 'DependencyDiscoveryTests.testSameParentDomainIsPossibleNotLikely' started at 2026-12-24 08:00:13.363
+Test Case 'DependencyDiscoveryTests.testSameParentDomainIsPossibleNotLikely' passed (0.001 seconds)
+Test Case 'DependencyDiscoveryTests.testSubdomainOfAllowedDomainIsLikely' started at 2026-12-24 08:00:13.364
+Test Case 'DependencyDiscoveryTests.testSubdomainOfAllowedDomainIsLikely' passed (0.101 seconds)
+Test Case 'DependencyDiscoveryTests.testSuggestionForHostAllowedByWildcardIsLikely' started at 2026-12-24 08:00:13.465
+Test Case 'DependencyDiscoveryTests.testSuggestionForHostAllowedByWildcardIsLikely' passed (0.0 seconds)
+Test Case 'DependencyDiscoveryTests.testSuggestionUpdateAggregatesCountsAndApplications' started at 2026-12-24 08:00:13.465
+Test Case 'DependencyDiscoveryTests.testSuggestionUpdateAggregatesCountsAndApplications' passed (0.003 seconds)
+Test Case 'DependencyDiscoveryTests.testUnrelatedDomainIsUnknownAndIPsAreUnknown' started at 2026-12-24 08:00:13.468
+Test Case 'DependencyDiscoveryTests.testUnrelatedDomainIsUnknownAndIPsAreUnknown' passed (0.101 seconds)
+Test Suite 'DependencyDiscoveryTests' passed at 2026-12-24 08:00:13.568
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.205 (0.205) seconds
+Test Suite 'DomainRulesTests' started at 2026-12-24 08:00:13.568
+Test Case 'DomainRulesTests.testAllowedRuleWinsAndReportsRule' started at 2026-12-24 08:00:13.568
+Test Case 'DomainRulesTests.testAllowedRuleWinsAndReportsRule' passed (0.0 seconds)
+Test Case 'DomainRulesTests.testApplicationPolicyDenyByDefaultWhenEnforced' started at 2026-12-24 08:00:13.569
+Test Case 'DomainRulesTests.testApplicationPolicyDenyByDefaultWhenEnforced' passed (0.0 seconds)
+Test Case 'DomainRulesTests.testDefaultDenyWhenNoRuleMatches' started at 2026-12-24 08:00:13.569
+Test Case 'DomainRulesTests.testDefaultDenyWhenNoRuleMatches' passed (0.0 seconds)
+Test Case 'DomainRulesTests.testDenyWinsTieWithinSameKindAndPriority' started at 2026-12-24 08:00:13.569
+Test Case 'DomainRulesTests.testDenyWinsTieWithinSameKindAndPriority' passed (0.0 seconds)
+Test Case 'DomainRulesTests.testExactRuleMatchesOnlyThatHost' started at 2026-12-24 08:00:13.569
+Test Case 'DomainRulesTests.testExactRuleMatchesOnlyThatHost' passed (0.0 seconds)
+Test Case 'DomainRulesTests.testHigherPriorityDenyWinsOverBroadAllow' started at 2026-12-24 08:00:13.569
+Test Case 'DomainRulesTests.testHigherPriorityDenyWinsOverBroadAllow' passed (0.0 seconds)
+Test Case 'DomainRulesTests.testIPAddressesAndPorts' started at 2026-12-24 08:00:13.569
+Test Case 'DomainRulesTests.testIPAddressesAndPorts' passed (0.101 seconds)
+Test Case 'DomainRulesTests.testInvalidPatternsAreRejectedExplicitly' started at 2026-12-24 08:00:13.670
+Test Case 'DomainRulesTests.testInvalidPatternsAreRejectedExplicitly' passed (0.0 seconds)
+Test Case 'DomainRulesTests.testMoreSpecificAllowWinsAtEqualPriority' started at 2026-12-24 08:00:13.670
+Test Case 'DomainRulesTests.testMoreSpecificAllowWinsAtEqualPriority' passed (0.0 seconds)
+Test Case 'DomainRulesTests.testTemporaryRuleExpires' started at 2026-12-24 08:00:13.670
+Test Case 'DomainRulesTests.testTemporaryRuleExpires' passed (0.001 seconds)
+Test Case 'DomainRulesTests.testUnknownHostIsBlockedAndMarkedUnknown' started at 2026-12-24 08:00:13.671
+Test Case 'DomainRulesTests.testUnknownHostIsBlockedAndMarkedUnknown' passed (0.0 seconds)
+Test Case 'DomainRulesTests.testWildcardMatchesSubdomainsOnlyNotApex' started at 2026-12-24 08:00:13.671
+Test Case 'DomainRulesTests.testWildcardMatchesSubdomainsOnlyNotApex' passed (0.0 seconds)
+Test Suite 'DomainRulesTests' passed at 2026-12-24 08:00:13.671
+	 Executed 12 tests, with 0 failures (0 unexpected) in 0.103 (0.103) seconds
+Test Suite 'ExtensionSupportTests' started at 2026-12-24 08:00:13.671
+Test Case 'ExtensionSupportTests.testActivePolicyFileRoundTripsThroughJSONWithExtensionCoding' started at 2026-12-24 08:00:13.671
+/home/runner/work/Focus-Lock/Focus-Lock/Tests/FocusLockCoreTests/ExtensionSupportTests.swift:246: error: ExtensionSupportTests.testActivePolicyFileRoundTripsThroughJSONWithExtensionCoding : XCTAssertEqual failed: ("ActivePolicyFile(active: true, sessionID: Optional(3577CCB4-D030-4EB9-A99D-71E5266CDAA0), profileID: Optional(64924A75-BCE8-4007-888E-5BCCEC6C2669), profileName: Optional("Study"), strictness: Optional(FocusLockCore.Strictness.standardStrict), websiteRules: [FocusLockCore.DomainRule(id: FDFE3ACE-5102-489B-AA18-1195478B7E43, pattern: "example.com", kind: FocusLockCore.DomainRuleKind.wildcardSubdomains, action: FocusLockCore.DomainRuleAction.allow, priority: 100, note: nil, temporaryUntil: nil, createdAt: 2026-12-24 08:00:13 +0000)], applicationRules: [], enforceApplicationAllowlist: false, allowTemporaryExceptions: false, temporaryExceptions: [], deadlineWall: Optional(2026-01-05 10:30:00 +0000), generatedAt: 2026-01-05 09:30:00 +0000)") is not equal to ("ActivePolicyFile(active: true, sessionID: Optional(3577CCB4-D030-4EB9-A99D-71E5266CDAA0), profileID: Optional(64924A75-BCE8-4007-888E-5BCCEC6C2669), profileName: Optional("Study"), strictness: Optional(FocusLockCore.Strictness.standardStrict), websiteRules: [FocusLockCore.DomainRule(id: FDFE3ACE-5102-489B-AA18-1195478B7E43, pattern: "example.com", kind: FocusLockCore.DomainRuleKind.wildcardSubdomains, action: FocusLockCore.DomainRuleAction.allow, priority: 100, note: nil, temporaryUntil: nil, createdAt: 2026-12-24 08:00:13 +0000)], applicationRules: [], enforceApplicationAllowlist: false, allowTemporaryExceptions: false, temporaryExceptions: [], deadlineWall: Optional(2026-01-05 10:30:00 +0000), generatedAt: 2026-01-05 09:30:00 +0000)") - 
+Test Case 'ExtensionSupportTests.testActivePolicyFileRoundTripsThroughJSONWithExtensionCoding' failed (0.003 seconds)
+Test Case 'ExtensionSupportTests.testAppendLineCreatesFileAndAppendsLines' started at 2026-12-24 08:00:13.674
+Test Case 'ExtensionSupportTests.testAppendLineCreatesFileAndAppendsLines' passed (0.001 seconds)
+Test Case 'ExtensionSupportTests.testDecisionRecordMapsToLogEntry' started at 2026-12-24 08:00:13.675
+Test Case 'ExtensionSupportTests.testDecisionRecordMapsToLogEntry' passed (0.001 seconds)
+Test Case 'ExtensionSupportTests.testExtensionEvaluatorApplicationAllowlistBlocksFlows' started at 2026-12-24 08:00:13.676
+Test Case 'ExtensionSupportTests.testExtensionEvaluatorApplicationAllowlistBlocksFlows' passed (0.0 seconds)
+Test Case 'ExtensionSupportTests.testExtensionEvaluatorMirrorsCorePolicy' started at 2026-12-24 08:00:13.676
+Test Case 'ExtensionSupportTests.testExtensionEvaluatorMirrorsCorePolicy' passed (0.0 seconds)
+Test Case 'ExtensionSupportTests.testExtensionEvaluatorTemporaryExceptionIsExactAndBoundedBySession' started at 2026-12-24 08:00:13.676
+Test Case 'ExtensionSupportTests.testExtensionEvaluatorTemporaryExceptionIsExactAndBoundedBySession' passed (0.101 seconds)
+Test Case 'ExtensionSupportTests.testHeartbeatWriterWritesValidHeartbeat' started at 2026-12-24 08:00:13.777
+Test Case 'ExtensionSupportTests.testHeartbeatWriterWritesValidHeartbeat' passed (0.002 seconds)
+Test Case 'ExtensionSupportTests.testPolicyFileFromRecordCarriesFrozenSnapshot' started at 2026-12-24 08:00:13.780
+Test Case 'ExtensionSupportTests.testPolicyFileFromRecordCarriesFrozenSnapshot' passed (0.0 seconds)
+Test Case 'ExtensionSupportTests.testWriteAtomicReplacesFileAndSetsReadablePermissions' started at 2026-12-24 08:00:13.780
+Test Case 'ExtensionSupportTests.testWriteAtomicReplacesFileAndSetsReadablePermissions' passed (0.002 seconds)
+Test Suite 'ExtensionSupportTests' failed at 2026-12-24 08:00:13.782
+	 Executed 9 tests, with 1 failure (0 unexpected) in 0.11 (0.11) seconds
+Test Suite 'HealthTests' started at 2026-12-24 08:00:13.782
+Test Case 'HealthTests.testApplicationControlRequired' started at 2026-12-24 08:00:13.782
+Test Case 'HealthTests.testApplicationControlRequired' passed (0.0 seconds)
+Test Case 'HealthTests.testDNSProxyOnlyIsPartiallyEnforced' started at 2026-12-24 08:00:13.782
+Test Case 'HealthTests.testDNSProxyOnlyIsPartiallyEnforced' passed (0.0 seconds)
+Test Case 'HealthTests.testDeadlineRecoveryFailureIsPartial' started at 2026-12-24 08:00:13.782
+Test Case 'HealthTests.testDeadlineRecoveryFailureIsPartial' passed (0.1 seconds)
+Test Case 'HealthTests.testFullyEnforcedOnlyWhenEverythingRequiredIsOk' started at 2026-12-24 08:00:13.883
+Test Case 'HealthTests.testFullyEnforcedOnlyWhenEverythingRequiredIsOk' passed (0.0 seconds)
+Test Case 'HealthTests.testNetworkFilteringUnavailableWhenBothMechanismsFail' started at 2026-12-24 08:00:13.883
+Test Case 'HealthTests.testNetworkFilteringUnavailableWhenBothMechanismsFail' passed (0.0 seconds)
+Test Case 'HealthTests.testNotEnforcedWhenNothingWorks' started at 2026-12-24 08:00:13.883
+Test Case 'HealthTests.testNotEnforcedWhenNothingWorks' passed (0.0 seconds)
+Test Case 'HealthTests.testServiceUnavailableWhenServiceMissingOrDown' started at 2026-12-24 08:00:13.883
+Test Case 'HealthTests.testServiceUnavailableWhenServiceMissingOrDown' passed (0.0 seconds)
+Test Suite 'HealthTests' passed at 2026-12-24 08:00:13.883
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.101 (0.101) seconds
+Test Suite 'SchedulerTests' started at 2026-12-24 08:00:13.883
+Test Case 'SchedulerTests.testDSTFoldChoosesEarlierInstant' started at 2026-12-24 08:00:13.883
+Test Case 'SchedulerTests.testDSTFoldChoosesEarlierInstant' passed (0.002 seconds)
+Test Case 'SchedulerTests.testDSTGapShiftsStartForward' started at 2026-12-24 08:00:13.885
+Test Case 'SchedulerTests.testDSTGapShiftsStartForward' passed (0.0 seconds)
+Test Case 'SchedulerTests.testDisabledRuleNeverStarts' started at 2026-12-24 08:00:13.885
+Test Case 'SchedulerTests.testDisabledRuleNeverStarts' passed (0.0 seconds)
+Test Case 'SchedulerTests.testHolidaySkipsScheduledStartOnly' started at 2026-12-24 08:00:13.885
+Test Case 'SchedulerTests.testHolidaySkipsScheduledStartOnly' passed (0.001 seconds)
+Test Case 'SchedulerTests.testMissedWindowIsActiveWhenEvaluatedLater' started at 2026-12-24 08:00:13.886
+Test Case 'SchedulerTests.testMissedWindowIsActiveWhenEvaluatedLater' passed (0.0 seconds)
+Test Case 'SchedulerTests.testMultipleSessionsPerDayAndUpcoming' started at 2026-12-24 08:00:13.886
+Test Case 'SchedulerTests.testMultipleSessionsPerDayAndUpcoming' passed (0.0 seconds)
+Test Case 'SchedulerTests.testOverlappingWindowsResolveDeterministically' started at 2026-12-24 08:00:13.887
+Test Case 'SchedulerTests.testOverlappingWindowsResolveDeterministically' passed (0.001 seconds)
+Test Case 'SchedulerTests.testProfileOverrideTakesPrecedence' started at 2026-12-24 08:00:13.887
+Test Case 'SchedulerTests.testProfileOverrideTakesPrecedence' passed (0.001 seconds)
+Test Case 'SchedulerTests.testSkipOverrideSkipsWindowsButDoesNotEndActiveOne' started at 2026-12-24 08:00:13.888
+Test Case 'SchedulerTests.testSkipOverrideSkipsWindowsButDoesNotEndActiveOne' passed (0.001 seconds)
+Test Case 'SchedulerTests.testTimeZoneRuleStaysInOwnZone' started at 2026-12-24 08:00:13.889
+Test Case 'SchedulerTests.testTimeZoneRuleStaysInOwnZone' passed (0.0 seconds)
+Test Case 'SchedulerTests.testUpcomingDoesNotReplaceAnEarlierRunningWindow' started at 2026-12-24 08:00:13.889
+Test Case 'SchedulerTests.testUpcomingDoesNotReplaceAnEarlierRunningWindow' passed (0.0 seconds)
+Test Case 'SchedulerTests.testWeeklyWindowBecomesActiveAndEnds' started at 2026-12-24 08:00:13.890
+Test Case 'SchedulerTests.testWeeklyWindowBecomesActiveAndEnds' passed (0.001 seconds)
+Test Case 'SchedulerTests.testWindowCrossingMidnight' started at 2026-12-24 08:00:13.890
+Test Case 'SchedulerTests.testWindowCrossingMidnight' passed (0.0 seconds)
+Test Suite 'SchedulerTests' passed at 2026-12-24 08:00:13.891
+	 Executed 13 tests, with 0 failures (0 unexpected) in 0.008 (0.008) seconds
+Test Suite 'ServiceTests' started at 2026-12-24 08:00:13.891
+Test Case 'ServiceTests.testApplicationControlDecisions' started at 2026-12-24 08:00:13.891
+Test Case 'ServiceTests.testApplicationControlDecisions' passed (0.015 seconds)
+Test Case 'ServiceTests.testBlockedPageInfo' started at 2026-12-24 08:00:13.906
+Test Case 'ServiceTests.testBlockedPageInfo' passed (0.011 seconds)
+Test Case 'ServiceTests.testCompletedSessionIsReleasedAtDeadlineAndLogged' started at 2026-12-24 08:00:13.917
+Test Case 'ServiceTests.testCompletedSessionIsReleasedAtDeadlineAndLogged' passed (0.012 seconds)
+Test Case 'ServiceTests.testCorruptBothCopiesFailsClosed' started at 2026-12-24 08:00:13.929
+Test Case 'ServiceTests.testCorruptBothCopiesFailsClosed' passed (0.012 seconds)
+Test Case 'ServiceTests.testCorruptChainAlsoBlocksDecideApplication' started at 2026-12-24 08:00:13.941
+Test Case 'ServiceTests.testCorruptChainAlsoBlocksDecideApplication' passed (0.011 seconds)
+Test Case 'ServiceTests.testCorruptPrimaryCopyRecoversFromMirror' started at 2026-12-24 08:00:13.952
+Test Case 'ServiceTests.testCorruptPrimaryCopyRecoversFromMirror' passed (0.113 seconds)
+Test Case 'ServiceTests.testCuriosityCaptureSearchReviewAndExport' started at 2026-12-24 08:00:14.064
+Test Case 'ServiceTests.testCuriosityCaptureSearchReviewAndExport' passed (0.014 seconds)
+Test Case 'ServiceTests.testDependencySuggestionsAreNeverAutoApproved' started at 2026-12-24 08:00:14.078
+Test Case 'ServiceTests.testDependencySuggestionsAreNeverAutoApproved' passed (0.02 seconds)
+Test Case 'ServiceTests.testEmergencyRecoveryEndsSessionAndIsLogged' started at 2026-12-24 08:00:14.099
+Test Case 'ServiceTests.testEmergencyRecoveryEndsSessionAndIsLogged' passed (0.012 seconds)
+Test Case 'ServiceTests.testExplicitDenyRuleDoesNotCreateDependencySuggestion' started at 2026-12-24 08:00:14.111
+Test Case 'ServiceTests.testExplicitDenyRuleDoesNotCreateDependencySuggestion' passed (0.012 seconds)
+Test Case 'ServiceTests.testHealthIsDerivedFromRealChecks' started at 2026-12-24 08:00:14.123
+Test Case 'ServiceTests.testHealthIsDerivedFromRealChecks' passed (0.016 seconds)
+Test Case 'ServiceTests.testLogExportAndDeletionGuards' started at 2026-12-24 08:00:14.139
+Test Case 'ServiceTests.testLogExportAndDeletionGuards' passed (0.014 seconds)
+Test Case 'ServiceTests.testLogFilteringBySearchResultAndCategory' started at 2026-12-24 08:00:14.153
+Test Case 'ServiceTests.testLogFilteringBySearchResultAndCategory' passed (0.017 seconds)
+Test Case 'ServiceTests.testNetworkDecisionsAreLoggedWithProfileRuleAndMechanism' started at 2026-12-24 08:00:14.171
+Test Case 'ServiceTests.testNetworkDecisionsAreLoggedWithProfileRuleAndMechanism' passed (0.012 seconds)
+Test Case 'ServiceTests.testPolicySnapshotIsFrozenDuringSession' started at 2026-12-24 08:00:14.183
+Test Case 'ServiceTests.testPolicySnapshotIsFrozenDuringSession' passed (0.014 seconds)
+Test Case 'ServiceTests.testProfileExportAndImport' started at 2026-12-24 08:00:14.197
+Test Case 'ServiceTests.testProfileExportAndImport' passed (0.023 seconds)
+Test Case 'ServiceTests.testRestartRecoveryThroughService' started at 2026-12-24 08:00:14.220
+Test Case 'ServiceTests.testRestartRecoveryThroughService' passed (0.015 seconds)
+Test Case 'ServiceTests.testScheduledRuleSkipsOnHolidayAndOverride' started at 2026-12-24 08:00:14.234
+Test Case 'ServiceTests.testScheduledRuleSkipsOnHolidayAndOverride' passed (0.012 seconds)
+Test Case 'ServiceTests.testScheduledSessionStartsAndSurvivesRestart' started at 2026-12-24 08:00:14.246
+Test Case 'ServiceTests.testScheduledSessionStartsAndSurvivesRestart' passed (0.013 seconds)
+Test Case 'ServiceTests.testStrictSessionRejectsAllPolicyAndControlChanges' started at 2026-12-24 08:00:14.260
+Test Case 'ServiceTests.testStrictSessionRejectsAllPolicyAndControlChanges' passed (0.013 seconds)
+Test Case 'ServiceTests.testStudyEnvironmentPlanOpensOnlyAllowedExistingItems' started at 2026-12-24 08:00:14.273
+Test Case 'ServiceTests.testStudyEnvironmentPlanOpensOnlyAllowedExistingItems' passed (0.013 seconds)
+Test Case 'ServiceTests.testStudyEnvironmentPlanWithoutEnvironmentThrows' started at 2026-12-24 08:00:14.286
+Test Case 'ServiceTests.testStudyEnvironmentPlanWithoutEnvironmentThrows' passed (0.009 seconds)
+Test Case 'ServiceTests.testTemporaryExceptionOnlyWhenProfileAllowsIt' started at 2026-12-24 08:00:14.295
+Test Case 'ServiceTests.testTemporaryExceptionOnlyWhenProfileAllowsIt' passed (0.021 seconds)
+Test Case 'ServiceTests.testUnknownHostnameIsBlockedAndLoggedAsUncertain' started at 2026-12-24 08:00:14.315
+Test Case 'ServiceTests.testUnknownHostnameIsBlockedAndLoggedAsUncertain' passed (0.011 seconds)
+Test Suite 'ServiceTests' passed at 2026-12-24 08:00:14.326
+	 Executed 24 tests, with 0 failures (0 unexpected) in 0.435 (0.435) seconds
+Test Suite 'SessionEngineTests' started at 2026-12-24 08:00:14.326
+Test Case 'SessionEngineTests.testCompletedSessionHasZeroRemaining' started at 2026-12-24 08:00:14.326
+Test Case 'SessionEngineTests.testCompletedSessionHasZeroRemaining' passed (0.0 seconds)
+Test Case 'SessionEngineTests.testInvariantProblemsDetectTamperedRecord' started at 2026-12-24 08:00:14.327
+Test Case 'SessionEngineTests.testInvariantProblemsDetectTamperedRecord' passed (0.0 seconds)
+Test Case 'SessionEngineTests.testRemainingIsClampedToInitialDurationAndNeverNegative' started at 2026-12-24 08:00:14.327
+Test Case 'SessionEngineTests.testRemainingIsClampedToInitialDurationAndNeverNegative' passed (0.0 seconds)
+Test Case 'SessionEngineTests.testRemainingUsesMonotonicClockAndCountsDown' started at 2026-12-24 08:00:14.327
+Test Case 'SessionEngineTests.testRemainingUsesMonotonicClockAndCountsDown' passed (0.101 seconds)
+Test Case 'SessionEngineTests.testRestartAfterOfflineTimeReducesRemainingByWallDelta' started at 2026-12-24 08:00:14.428
+Test Case 'SessionEngineTests.testRestartAfterOfflineTimeReducesRemainingByWallDelta' passed (0.0 seconds)
+Test Case 'SessionEngineTests.testRestartWithBackwardsClockDoesNotShortenOrExtend' started at 2026-12-24 08:00:14.429
+Test Case 'SessionEngineTests.testRestartWithBackwardsClockDoesNotShortenOrExtend' passed (0.101 seconds)
+Test Case 'SessionEngineTests.testRestartWithForwardClockReducesRemainingDocumentedLimitation' started at 2026-12-24 08:00:14.530
+Test Case 'SessionEngineTests.testRestartWithForwardClockReducesRemainingDocumentedLimitation' passed (0.0 seconds)
+Test Case 'SessionEngineTests.testWallClockBackwardJumpDoesNotExtendOrShortenWhileBooted' started at 2026-12-24 08:00:14.530
+Test Case 'SessionEngineTests.testWallClockBackwardJumpDoesNotExtendOrShortenWhileBooted' passed (0.101 seconds)
+Test Case 'SessionEngineTests.testWallClockForwardJumpDoesNotShortenSessionWhileBooted' started at 2026-12-24 08:00:14.631
+Test Case 'SessionEngineTests.testWallClockForwardJumpDoesNotShortenSessionWhileBooted' passed (0.0 seconds)
+Test Suite 'SessionEngineTests' passed at 2026-12-24 08:00:14.631
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.305 (0.305) seconds
+Test Suite 'StoreTests' started at 2026-12-24 08:00:14.631
+Test Case 'StoreTests.testActiveSessionDualCopyRecoveryAndCorruption' started at 2026-12-24 08:00:14.631
+Test Case 'StoreTests.testActiveSessionDualCopyRecoveryAndCorruption' passed (0.491 seconds)
+Test Case 'StoreTests.testCuriosityAndDependencyRoundTrip' started at 2026-12-24 08:00:15.122
+Test Case 'StoreTests.testCuriosityAndDependencyRoundTrip' passed (0.01 seconds)
+Test Case 'StoreTests.testDatabaseIntegrityAndPersistenceAcrossReopen' started at 2026-12-24 08:00:15.131
+Test Case 'StoreTests.testDatabaseIntegrityAndPersistenceAcrossReopen' passed (0.009 seconds)
+Test Case 'StoreTests.testLogsRoundTripFilteringAndOrdering' started at 2026-12-24 08:00:15.140
+Test Case 'StoreTests.testLogsRoundTripFilteringAndOrdering' passed (0.01 seconds)
+Test Case 'StoreTests.testProfileAndGroupRoundTripAndCascadeRules' started at 2026-12-24 08:00:15.150
+Test Case 'StoreTests.testProfileAndGroupRoundTripAndCascadeRules' passed (0.01 seconds)
+Test Case 'StoreTests.testSettingsRoundTrip' started at 2026-12-24 08:00:15.161
+Test Case 'StoreTests.testSettingsRoundTrip' passed (0.009 seconds)
+Test Suite 'StoreTests' passed at 2026-12-24 08:00:15.169
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.538 (0.538) seconds
+Test Suite 'debug.xctest' failed at 2026-12-24 08:00:15.169
+	 Executed 85 tests, with 1 failure (0 unexpected) in 1.805 (1.805) seconds
+Test Suite 'All tests' failed at 2026-12-24 08:00:15.169
+	 Executed 85 tests, with 1 failure (0 unexpected) in 1.805 (1.805) seconds
+◇ Test run started.
+↳ Testing Library Version: 6.1.3 (1d1f7e489c9c606)
+↳ Target Platform: x86_64-unknown-linux-gnu
+✔ Test run with 0 tests passed after 0.001 seconds.
