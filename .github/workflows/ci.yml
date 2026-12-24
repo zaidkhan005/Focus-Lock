@@ -46,6 +46,29 @@ jobs:
         # FocusLockDNSProxy and FocusLockXPC with the real Apple frameworks.
         # Signing and entitlements are not needed to compile. If this step
         # fails, record and fix the compile errors (see TASKS.md).
-        run: swift build
+        shell: bash
+        run: |
+          set -o pipefail
+          swift build 2>&1 | tee "$RUNNER_TEMP/macos-build.log"
+      - name: Publish macOS build log to job summary
+        # The job summary is readable without a login, so the compiler errors
+        # can be copied into TASKS.md and fixed.
+        if: always()
+        shell: bash
+        run: |
+          if [ ! -f "$RUNNER_TEMP/macos-build.log" ]; then
+            echo "No macOS build log was written." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo "### macOS build result"
+            echo '```'
+            grep -E "error:|warning: .*unused|Compiling|Build complete|Linking" "$RUNNER_TEMP/macos-build.log" | tail -n 80 || true
+            echo '```'
+            echo "### macOS build log (last lines)"
+            echo '```'
+            tail -c 60000 "$RUNNER_TEMP/macos-build.log" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Run core tests
         run: swift test
