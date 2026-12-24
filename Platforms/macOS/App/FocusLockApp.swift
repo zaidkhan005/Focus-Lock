@@ -1,0 +1,497 @@
+import SwiftUI
+import FocusLockCore
+import FocusLockXPC
+
+@main
+struct FocusLockApp: App {
+    @StateObject private var model = AppModel()
+
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+                .environmentObject(model)
+                .frame(minWidth: 980, minHeight: 640)
+                .task { model.refresh() }
+        }
+        .commands {
+            CommandMenu("FOCUS LOCK") {
+                Button("Refresh") { model.refresh() }
+                    .keyboardShortcut("r", modifiers: [.command])
+            }
+        }
+    }
+}
+
+// MARK: - Root view
+
+struct ContentView: View {
+    @EnvironmentObject private var model: AppModel
+    @State private var selection: SidebarItem? = .dashboard
+    @State private var captureText = ""
+    @State private var capturePriority: CuriosityPriority = .normal
+    @State private var showRecovery = false
+    @State private var recoveryReason = ""
+
+    enum SidebarItem: String, CaseIterable, Identifiable {
+        case dashboard = "Dashboard"
+        case profiles = "Profiles"
+        case sessions = "Sessions"
+        case logs = "Logs"
+        case curiosity = "Curiosity Inbox"
+        case diagnostics = "Diagnostics"
+
+        var id: String { rawValue }
+
+        var symbol: String {
+            switch self {
+            case .dashboard: return "lock.shield"
+            case .profiles: return "person.crop.rectangle.stack"
+            case .sessions: return "timer"
+            case .logs: return "list.bullet.rectangle"
+            case .curiosity: return "lightbulb"
+            case .diagnostics: return "stethoscope"
+            }
+        }
+    }
+
+    var body: some View {
+        NavigationSplitView {
+            List(SidebarItem.allCases, selection: $selection) { item in
+                Label(item.rawValue, systemImage: item.symbol).tag(item)
+            }
+            .listStyle(.sidebar)
+            .navigationTitle("FOCUS LOCK")
+            .safeAreaInset(edge: .bottom) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Decide before. Enforce during.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    if !model.daemonReachable {
+                        Label("Service not reachable", systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+            }
+        } detail: {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    if let error = model.connectionError {
+                        Banner(text: error, style: .warning)
+                    }
+                    if let message = model.message {
+                        Banner(text: message, style: .info)
+                    }
+                    switch selection ?? .dashboard {
+                    case .dashboard: DashboardView()
+                    case .profiles: ProfilesView()
+                    case .sessions: SessionsView()
+                    case .logs: LogsView()
+                    case .curiosity: CuriosityView()
+                    case .diagnostics: DiagnosticsView(showRecovery: $showRecovery, recoveryReason: $recoveryReason)
+                    }
+                    CaptureBar(captureText: $captureText, capturePriority: $capturePriority) {
+                        model.capture(text: captureText, tags: [], priority: capturePriority)
+                        captureText = ""
+                    }
+                }
+                .padding(24)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .navigationTitle((selection ?? .dashboard).rawValue)
+            .toolbar {
+                ToolbarItem {
+                    Button {
+                        model.refresh()
+                    } label: {
+                        Label("Refresh", systemImage: "arrow.clockwise")
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $showRecovery) {
+            RecoverySheet(reason: $recoveryReason) {
+                model.emergencyRecovery(reason: recoveryReason)
+                recoveryReason = ""
+                showRecovery = false
+            } onCancel: {
+                showRecovery = false
+            }
+        }
+    }
+}
+
+// MARK: - Small components
+
+struct Banner: View {
+    enum Style { case info, warning }
+    let text: String
+    let style: Style
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: style == .warning ? "exclamationmark.triangle.fill" : "info.circle.fill")
+                .foregroundStyle(style == .warning ? .orange : .accentColor)
+            Text(text).font(.callout)
+            Spacer()
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 8).fill(style == .warning ? Color.orange.opacity(0.12) : Color.accentColor.opacity(0.10)))
+    }
+}
+
+struct HealthBadge: View {
+    let overall: OverallEnforcement
+
+    private var color: Color {
+        switch overall {
+        case .fullyEnforced: return .green
+        case .partiallyEnforced: return .yellow
+        case .notEnforced, .serviceUnavailable, .permissionRequired, .networkFilteringUnavailable, .applicationControlUnavailable: return .red
+        }
+    }
+
+    var body: some View {
+        Label(overall.displayName, systemImage: overall == .fullyEnforced ? "checkmark.shield.fill" : "exclamationmark.shield.fill")
+            .font(.headline)
+            .foregroundStyle(color)
+    }
+}
+
+// MARK: - Dashboard
+
+struct DashboardView: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        if let status = model.status {
+            if status.sessionStateCorrupt {
+                Banner(text: "Saved strict-session state is damaged. FOCUS LOCK fails closed. Administrator emergency recovery is required from Diagnostics.", style: .warning)
+            }
+            GroupBox {
+                VStack(alignment: .leading, spacing: 10) {
+                    if status.sessionActive {
+                        Label("Strict session active", systemImage: "lock.fill")
+                            .font(.title2.bold())
+                        HStack(alignment: .firstTextBaseline, spacing: 18) {
+                            stat("Profile", status.profileName ?? "—")
+                            stat("Remaining", formatRemaining(status.remainingSeconds))
+                            stat("Strictness", status.strictness?.displayName ?? "—")
+                            stat("Started by", status.scheduled ? "Schedule" : "User")
+                        }
+                        if status.remainingSource == "wallCheckpointAfterReboot" {
+                            Text("This session resumed after a restart from its saved checkpoint.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Text("There is no stop, pause or shorten control while a strict session runs. The deadline is fixed.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Label("No active strict session", systemImage: "lock.open")
+                            .font(.title2.bold())
+                        Text("Start a strict session from Sessions. Decisions are made before the session; FOCUS LOCK enforces them until the deadline.")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            GroupBox("Enforcement health") {
+                VStack(alignment: .leading, spacing: 8) {
+                    HealthBadge(overall: status.healthOverall)
+                    ForEach(status.components, id: \.component) { component in
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: symbol(for: component.status))
+                                .foregroundStyle(color(for: component.status))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(component.component.displayName).font(.callout.bold())
+                                Text(component.detail).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    if !status.missingProtections.isEmpty {
+                        Divider()
+                        Text("Missing or degraded").font(.caption.bold())
+                        ForEach(status.missingProtections, id: \.self) { item in
+                            Text("• \(item)").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            HStack(spacing: 14) {
+                statCard("Blocked attempts (recent)", "\(status.blockedAttempts)")
+                statCard("Pending dependency suggestions", "\(status.pendingDependencies)")
+                statCard("Curiosity inbox", "\(status.curiosityCount)")
+            }
+        } else {
+            ProgressView("Waiting for the enforcement service…")
+        }
+    }
+
+    private func stat(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(.title3.monospacedDigit())
+        }
+    }
+
+    private func statCard(_ title: String, _ value: String) -> some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(value).font(.title.bold().monospacedDigit())
+                Text(title).font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func symbol(for status: ComponentStatus) -> String {
+        switch status {
+        case .ok: return "checkmark.circle.fill"
+        case .degraded: return "exclamationmark.triangle.fill"
+        case .unavailable: return "xmark.octagon.fill"
+        case .permissionRequired: return "hand.raised.fill"
+        case .notApplicable: return "minus.circle"
+        }
+    }
+
+    private func color(for status: ComponentStatus) -> Color {
+        switch status {
+        case .ok: return .green
+        case .degraded: return .yellow
+        case .unavailable, .permissionRequired: return .red
+        case .notApplicable: return .secondary
+        }
+    }
+}
+
+// MARK: - Profiles
+
+struct ProfilesView: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        if model.profiles.isEmpty {
+            Text("No profiles yet. Profiles can be created from the command-line client until the profile editor is finished. See TASKS.md.")
+                .foregroundStyle(.secondary)
+        }
+        ForEach(model.profiles) { profile in
+            GroupBox(profile.name) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(profile.strictness.displayName).font(.caption.bold())
+                        Spacer()
+                        Text("Temporary exceptions: \(profile.allowTemporaryExceptions ? "allowed" : "not allowed")").font(.caption)
+                    }
+                    Text("Website rules").font(.caption.bold())
+                    if profile.websiteRules.isEmpty {
+                        Text("Deny all websites (default deny).").font(.caption).foregroundStyle(.secondary)
+                    }
+                    ForEach(profile.websiteRules) { rule in
+                        Text("• \(rule.describe())").font(.caption).foregroundStyle(.secondary)
+                    }
+                    if profile.enforceApplicationAllowlist {
+                        Text("Application allowlist enforced").font(.caption.bold())
+                        ForEach(profile.applicationRules) { rule in
+                            Text("• \(rule.action == .allow ? "Allow" : "Block") \(rule.displayName) (\(rule.bundleIdentifier))")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+}
+
+// MARK: - Sessions
+
+struct SessionsView: View {
+    @EnvironmentObject private var model: AppModel
+    @State private var pendingProfile: Profile?
+    @State private var minutes = 45
+
+    var body: some View {
+        if let status = model.status, status.sessionActive {
+            Banner(text: "A strict session is active. View remaining time on the Dashboard. No exit control exists by design.", style: .info)
+        }
+        ForEach(model.profiles) { profile in
+            GroupBox(profile.name) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(profile.strictness.displayName).font(.caption.bold())
+                        Text("\(profile.websiteRules.filter { $0.action == .allow }.count) allowed website rule(s)")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Start strict session…") {
+                        pendingProfile = profile
+                        minutes = profile.defaultSessionMinutes ?? 45
+                    }
+                    .disabled(model.status?.sessionActive ?? true || !model.daemonReachable)
+                }
+            }
+        }
+        .confirmationDialog(
+            "Start a strict session?",
+            isPresented: Binding(get: { pendingProfile != nil }, set: { if !$0 { pendingProfile = nil } }),
+            presenting: pendingProfile
+        ) { profile in
+            Button("Start \(minutes) minute strict session") {
+                model.startStrictSession(profileID: profile.id, minutes: minutes)
+                pendingProfile = nil
+            }
+            Button("Cancel", role: .cancel) { pendingProfile = nil }
+        } message: { profile in
+            Text("Profile: \(profile.name). Once the session starts, it cannot be stopped, paused, shortened, or switched to another profile until the deadline. Closing this app does not end it. A restart does not reset it.")
+        }
+    }
+}
+
+// MARK: - Logs
+
+struct LogsView: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        if model.logs.isEmpty {
+            Text("No log entries.").foregroundStyle(.secondary)
+        }
+        ForEach(model.logs) { entry in
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text(entry.result.rawValue.uppercased())
+                        .font(.caption.bold())
+                        .foregroundStyle(entry.result == .blocked ? .red : (entry.result == .allowed ? .green : .secondary))
+                    Text("\(entry.category.rawValue)/\(entry.mechanism)").font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Text(entry.timestamp.formatted(date: .abbreviated, time: .standard)).font(.caption).foregroundStyle(.secondary)
+                }
+                Text(entry.destination).font(.callout.bold())
+                Text(entry.reason).font(.caption)
+                if let detail = entry.detail, !detail.isEmpty {
+                    Text(detail).font(.caption2).foregroundStyle(.secondary)
+                }
+                if let uncertainty = entry.failureOrUncertainty, !uncertainty.isEmpty {
+                    Text("Uncertainty: \(uncertainty)").font(.caption2).foregroundStyle(.orange)
+                }
+            }
+            .padding(.vertical, 4)
+            Divider()
+        }
+    }
+}
+
+// MARK: - Curiosity
+
+struct CuriosityView: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        Text("Captured ideas: \(model.status?.curiosityCount ?? 0)")
+            .font(.headline)
+        Text("Use the capture bar below or the shortcut ⌥⌘I while this window is open. Capturing never opens a browser and never changes the session.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+    }
+}
+
+struct CaptureBar: View {
+    @Binding var captureText: String
+    @Binding var capturePriority: CuriosityPriority
+    let onCapture: () -> Void
+
+    var body: some View {
+        GroupBox("Curiosity capture — write the idea, do not chase it") {
+            HStack {
+                TextField("What do you want to look up after the session?", text: $captureText)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit(onCapture)
+                Picker("Priority", selection: $capturePriority) {
+                    Text("Low").tag(CuriosityPriority.low)
+                    Text("Normal").tag(CuriosityPriority.normal)
+                    Text("High").tag(CuriosityPriority.high)
+                }
+                .frame(width: 120)
+                Button("Capture") { onCapture() }
+                    .keyboardShortcut("i", modifiers: [.command, .option])
+                    .disabled(captureText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+    }
+}
+
+// MARK: - Diagnostics
+
+struct DiagnosticsView: View {
+    @EnvironmentObject private var model: AppModel
+    @Binding var showRecovery: Bool
+    @Binding var recoveryReason: String
+
+    var body: some View {
+        GroupBox("Service") {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("XPC service: \(focusLockDaemonServiceName)")
+                Text("Daemon reachable: \(model.daemonReachable ? "yes" : "no")")
+                if let status = model.status {
+                    Text("Health check time: \(status.generatedAt.formatted(date: .abbreviated, time: .standard))")
+                    Text("Last status generation: \(status.generatedAt.formatted(date: .omitted, time: .standard))")
+                }
+                Text("The app is an unprivileged client. The daemon owns the database and session state, so closing or force-quitting the app does not release a strict session.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        GroupBox("Emergency recovery") {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Emergency recovery ends an active strict session early. It always requires administrator authorization from macOS, and it is always logged. It is not a stop button.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Button("Emergency recovery…", role: .destructive) {
+                    showRecovery = true
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+struct RecoverySheet: View {
+    @Binding var reason: String
+    let onConfirm: () -> Void
+    let onCancel: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Emergency recovery").font(.title2.bold())
+            Text("This ends the active strict session early. macOS will ask for administrator credentials. The action and your reason are saved in the local log.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            TextField("Reason (required)", text: $reason)
+                .textFieldStyle(.roundedBorder)
+            HStack {
+                Spacer()
+                Button("Cancel", action: onCancel)
+                Button("Continue to administrator approval", action: onConfirm)
+                    .disabled(reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(24)
+        .frame(width: 480)
+    }
+}
+
+func formatRemaining(_ seconds: Double) -> String {
+    let total = Int(max(0, seconds).rounded(.up))
+    let hours = total / 3600
+    let minutes = (total % 3600) / 60
+    let secs = total % 60
+    if hours > 0 { return String(format: "%dh %02dm %02ds", hours, minutes, secs) }
+    return String(format: "%02dm %02ds", minutes, secs)
+}

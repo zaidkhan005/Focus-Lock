@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!--
+      Developer ID distribution requires the "-systemextension" variants
+      (see Apple DTS "Exporting a Developer ID Network Extension",
+      https://developer.apple.com/forums/thread/737894). For App Store
+      distribution use content-filter-provider and dns-proxy instead.
+      A paid Apple Developer account is needed to obtain these entitlements.
+    -->
+    <key>com.apple.developer.networking.networkextension</key>
+    <array>
+        <string>content-filter-provider-systemextension</string>
+        <string>dns-proxy-systemextension</string>
+    </array>
+</dict>
+</plist>
