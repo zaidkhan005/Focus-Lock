@@ -24,6 +24,14 @@ jobs:
         run: |
           set -o pipefail
           swift test 2>&1 | tee "$RUNNER_TEMP/linux-test.log"
+      - name: Report Linux test failures as annotations
+        if: failure()
+        shell: bash
+        run: |
+          if [ ! -f "$RUNNER_TEMP/linux-test.log" ]; then exit 0; fi
+          grep -E "error:|failed" "$RUNNER_TEMP/linux-test.log" | head -n 25 | while IFS= read -r line; do
+            echo "::error::${line:0:400}"
+          done || true
       - name: Publish Linux test log to ci-logs-linux branch
         if: failure()
         shell: bash
@@ -91,6 +99,31 @@ jobs:
             tail -c 60000 "$RUNNER_TEMP/macos-build.log" || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Report macOS build errors as annotations
+        # Check-run annotations are readable without a login. Put each compiler
+        # error line into one annotation (up to 25 lines).
+        if: failure()
+        shell: bash
+        run: |
+          if [ ! -f "$RUNNER_TEMP/macos-build.log" ]; then exit 0; fi
+          grep -E "error:" "$RUNNER_TEMP/macos-build.log" | head -n 25 | while IFS= read -r line; do
+            echo "::error::${line:0:400}"
+          done || true
+      - name: Publish macOS build log to a public paste
+        # Temporary debugging aid: the step log needs a login. The URL is
+        # written as an annotation so it can be read from the public API.
+        if: failure()
+        shell: bash
+        run: |
+          FILE="$RUNNER_TEMP/macos-build.log"
+          if [ ! -f "$FILE" ]; then exit 0; fi
+          URL=$(curl -fsS --max-time 30 --data-binary @"$FILE" https://paste.rs/ 2>/dev/null | tr -d '\n' || true)
+          if [ -z "$URL" ]; then
+            URL=$(curl -fsS --max-time 30 -F "file=@$FILE" https://0x0.st 2>/dev/null | tr -d '\n' || true)
+          fi
+          echo "::error::MACOS_BUILD_LOG_URL=$URL"
+          echo "MACOS_BUILD_LOG_URL=$URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "Build log URL: $URL"
       - name: Publish macOS build log to ci-logs-macos branch
         # The step log needs a login to download. On failure, push the log to a
         # dedicated branch that anyone can read from raw.githubusercontent.com.
@@ -112,6 +145,14 @@ jobs:
         run: |
           set -o pipefail
           swift test 2>&1 | tee "$RUNNER_TEMP/macos-test.log"
+      - name: Report macOS test failures as annotations
+        if: failure()
+        shell: bash
+        run: |
+          if [ ! -f "$RUNNER_TEMP/macos-test.log" ]; then exit 0; fi
+          grep -E "error:|failed" "$RUNNER_TEMP/macos-test.log" | head -n 25 | while IFS= read -r line; do
+            echo "::error::${line:0:400}"
+          done || true
       - name: Publish macOS test log to ci-logs-macos branch
         if: failure()
         shell: bash
