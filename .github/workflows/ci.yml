@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  core-linux:
+    name: Core tests (Linux, Swift 6.1)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.1"
+      - name: Build
+        run: swift build
+      - name: Test
+        run: swift test
+      - name: CLI smoke test
+        run: |
+          set -e
+          DB="$RUNNER_TEMP/focuslock-ci.sqlite"
+          OUT=$(./.build/debug/focuslock-cli --db "$DB" profile create "CI Study" --allow-exceptions)
+          echo "$OUT"
+          PROFILE=$(echo "$OUT" | grep -oE '[0-9A-F-]{36}' | head -1)
+          ./.build/debug/focuslock-cli --db "$DB" rule add "$PROFILE" "lectures.example.com" > /dev/null
+          ./.build/debug/focuslock-cli --db "$DB" session start "$PROFILE" --minutes 1
+          ./.build/debug/focuslock-cli --db "$DB" check lectures.example.com
+          if ./.build/debug/focuslock-cli --db "$DB" session stop; then
+            echo "session stop must fail during a strict session"
+            exit 1
+          fi
+          ./.build/debug/focuslock-cli --db "$DB" doctor
+
+  core-macos:
+    name: Core tests (macOS)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show Swift version
+        run: swift --version
+      - name: Build and test core
+        # The macOS-only platform targets need Developer ID entitlements and
+        # are not compiled in CI yet. See TASKS.md (M3/M4).
+        run: swift test

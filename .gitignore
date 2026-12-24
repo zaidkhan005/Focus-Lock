@@ -1,0 +1,21 @@
+# Build output
+.build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# Local databases and logs
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.jsonl
+
+# macOS
+.DS_Store
+
+# SwiftPM
+.swiftpm/
+Package.resolved
+
+# Local packaging output
+dist/
