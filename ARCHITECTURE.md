@@ -1,0 +1,228 @@
+# FOCUS LOCK — Architecture
+
+Date: 2026-12-24. This describes the intended system and marks which parts are
+built and verified.
+
+## 1. Principles
+
+1. The interface is an unprivileged client. It never keeps the lock alive and
+   cannot directly deactivate enforcement.
+2. The privileged daemon owns the database, the session state, the schedule
+   and the policy file.
+3. Network enforcement runs in Network Extension system extensions, in a
+   global context independent of the logged-in user.
+4. All data is local. No network calls are made by the app, daemon, core or
+   CLI.
+5. Fail safe: when enforcement state is uncertain (corrupt state, missing
+   policy file, failed checks), report the failure and do not release
+   restrictions.
+6. Every decision and failure is logged with the rule, profile, session,
+   mechanism and reason.
+
+## 2. Components
+
+```
++---------------------------+
+|  FocusLockApp (SwiftUI)   |  unprivileged, standard-user context
+|  dashboard, sessions,     |
+|  logs, curiosity, diag    |
++-------------+-------------+
+              | XPC (read status; start session; capture; admin recovery)
+              v
++---------------------------+        +--------------------------------------+
+| FocusLockDaemon (root)    |------->| SQLite DB (root-owned, WAL, FULL sync)|
+|  FocusLockCore:           |        |  profiles, groups, schedules,        |
+|   FocusLockService        |        |  sessions, logs, curiosity,          |
+|   Scheduler, SessionClock |        |  dependency suggestions, settings    |
+|  health checks            |        +--------------------------------------+
+|  app monitor (terminate)  |------->| active-policy.json (root-owned, 0644)|
+|  admin recovery (Security)|        +------------------+-------------------+
++---------------------------+                           |
+                                                        | read-only
+                           +----------------------------+----------------------------+
+                           v                                                         v
+              +-----------------------------+                     +-----------------------------+
+              | FocusLockFilter (sysext)    |                     | FocusLockDNSProxy (sysext)  |
+              | NEFilterDataProvider        |                     | NEDNSProxyProvider          |
+              | per-flow allow/drop         |                     | NXDOMAIN / forward          |
+              +--------------+--------------+                     +--------------+--------------+
+                             | append JSONL                                        | append JSONL
+                             +------------------+-----------------------------------+
+                                                v
+                                    decision-log.jsonl (drained by daemon into logs)
+
+FocusLockCore: portable Swift library used by daemon, app, CLI (and extensions
+for rule evaluation types). Vendored SQLite C amalgamation.
+```
+
+Targets in `Package.swift`:
+
+| Target | Platform | Status |
+| --- | --- | --- |
+| `CSQLite` | all | Built (vendored SQLite 3.55.0 amalgamation, public domain) |
+| `FocusLockCore` | all | Built and tested on Linux |
+| `FocusLockCLI` | all | Built and smoke-tested on Linux |
+| `FocusLockXPC` (shared types) | macOS | Source written, not compiled |
+| `FocusLockDaemon` | macOS | Source written, not compiled |
+| `FocusLockFilter` | macOS | Source written, not compiled |
+| `FocusLockDNSProxy` | macOS | Source written, not compiled |
+| `FocusLockApp` | macOS | Source written, not compiled |
+
+## 3. Core modules (verified)
+
+- **DomainRules.swift** — rule parsing and validation (exact host, wildcard
+  subdomains, IPv4/IPv6 exact), deterministic matching and ranking, default
+  deny, application policy (deny by default when enforced).
+- **Models.swift** — `Profile`, `Strictness` (Standard Strict / Maximum Lock),
+  `DomainGroup`, `ApplicationRule`, `BreakPolicy`, `StudyEnvironment`,
+  `PolicySnapshot`, `TemporaryException`.
+- **Scheduler.swift** — weekly rules in their own IANA time zones, DST gap and
+  fold handling, holidays, temporary overrides, deterministic overlap
+  resolution, upcoming windows, missed-window recovery.
+- **SessionEngine.swift** — `SessionRecord`, monotonic/checkpoint deadline
+  arithmetic, restart rebase, invariant checks.
+- **Service.swift** — `FocusLockService` facade: profile/rule/schedule
+  mutations with strict-session guards, session start/refresh/complete,
+  emergency recovery, network and application decisions with logging,
+  blocked-page info, temporary exceptions, dependency suggestions, curiosity,
+  dependency approval, logs and exports, profile import/export, health derived
+  from checks, study-environment plan.
+- **Store.swift** — SQLite wrapper (bound parameters, immediate transactions,
+  savepoints), schema, repositories, dual-copy active session with CRC32,
+  integrity check.
+- **DependencyDiscovery.swift** — heuristic relation of a blocked host to an
+  allowed domain with confidence and explanation; pending suggestions only.
+- **Curiosity.swift**, **LogModels.swift** — models, filtering, CSV/JSON
+  export.
+- **Health.swift** — component health and overall state derivation.
+- **Clock.swift** — `FocusClock`, `SystemClock` (monotonic clock,
+  `kern.bootsessionuuid` on macOS / boot id on Linux).
+
+## 4. Session lifecycle
+
+1. User (or scheduler) starts a session. The service validates: no active
+   session, no corrupt state, valid profile, duration in range.
+2. A `PolicySnapshot` is frozen: profile rules plus domain-group rules,
+   application rules, exception policy, logging flag, break policy, study
+   environment.
+3. A `SessionRecord` is created with a monotonic anchor and an initial
+   duration. It is stored twice (primary + mirror) with CRC32 in one
+   transaction. A session-start log entry is written.
+4. The daemon writes `active-policy.json` (atomic replace) from the active
+   snapshot.
+5. While active:
+   - daemon loop (1 s): `applySchedule`, `refreshSession` (rebase, complete at
+     deadline, re-anchor and checkpoint), rewrite policy file, drain extension
+     decisions, terminate prohibited applications.
+   - content filter and DNS proxy read the policy file on each decision and
+     append decision records (JSONL).
+   - app and CLI see remaining time via daemon/core; edits, stop, pause,
+     shorten, profile switch, new session start, log deletion, profile import
+     and dependency approval are rejected while remaining > 0.
+6. At remaining = 0 the service marks the session completed, stores it in
+   history and clears the active copies in one transaction. The daemon writes
+   an inactive policy file.
+
+## 5. Deadline strategy
+
+Detailed in ADR-0003. Summary:
+
+- **Same boot:** `remaining = remainingAtAnchor - (monotonicNow - anchorMonotonic)`.
+  Wall-clock changes (forward or backward) have no effect. Checkpointing
+  (re-anchoring) preserves the remaining value.
+- **After restart:** the monotonic clock restarted, so
+  `remaining = remainingAtCheckpoint - max(0, wallNow - checkpointWall)`.
+  A backwards wall-clock change gives a negative delta, clamped to 0: it can
+  never shorten the session. A forwards change while the Mac was off or
+  asleep outside a boot reduces remaining time; this cannot be detected
+  without a trusted time source and is a documented admin-level limitation.
+- **Corruption:** primary copy CRC/decode failure falls back to the mirror
+  copy; both failing yields `.corrupt`; the service throws
+  `sessionStateCorrupt`, opens no new session, permits no policy edits, and
+  keeps the last policy file (fail closed). Only administrator emergency
+  recovery clears it.
+
+## 6. Schedule semantics
+
+- Weekly windows: weekdays (ISO Mon=1..Sun=7), local start time, duration in
+  elapsed minutes, time zone identifier.
+- DST gap: Calendar shifts the time forward by the gap; DST fold: the earlier
+  instant is chosen.
+- Holidays skip windows whose start falls in `[start, end)`.
+- Overrides skip windows starting inside their range, or define a profile
+  window that takes precedence.
+- Overlap ranking: override > schedule; higher priority; earlier start; longer
+  end; lower profile UUID.
+- An active session always continues to its own end; a later window does not
+  replace it. A window missed while the Mac was off is active when the daemon
+  starts inside it.
+- `BreakPolicy` never releases restrictions; breaks only affect study prompts
+  and notifications (and are not implemented in the UI yet).
+
+## 7. Rule semantics
+
+Documented at the top of `DomainRules.swift`. Brief:
+
+- `example.com` exact; `*.example.com` subdomains only (not apex, not
+  `notexample.com`); `lectures.example.com` exact.
+- `allow`/`deny` with priority (higher wins), then exact over wildcard, longer
+  pattern, deny over allow, rule id.
+- No matching rule → deny.
+- Unknown hostname (IP-only flow) → deny and log as uncertain.
+- IP literals supported as exact rules.
+- URLs, ports, whitespace and malformed wildcards are rejected with clear
+  errors; nothing is guessed.
+
+## 8. Storage
+
+SQLite (vendored 3.55.0), WAL, `synchronous=FULL`, foreign keys on, busy
+timeout 5 s, bound parameters only, immediate transactions with savepoints.
+Tables: `schema_version`, `profiles`, `domain_groups`, `schedule_rules`,
+`holidays`, `schedule_overrides`, `active_session`, `active_session_backup`,
+`sessions`, `logs` (indexed by timestamp), `curiosity`,
+`dependency_suggestions`, `settings`. JSON payloads are versioned by type
+(secondsSince1970 dates). Schema versioning hook exists; migrations for v2+
+must be additive and must never weaken enforcement (see SECURITY.md).
+
+## 9. Enforcement health
+
+Components: enforcement service, network filter, DNS proxy, application
+control, deadline recovery, account setup. Each has a status (`ok`,
+`degraded`, `unavailable`, `permissionRequired`, `notApplicable`) and a detail
+text from a real check. Overall precedence is in `HealthEvaluator`:
+service/permission → network filtering → application control → partially →
+fully. No checks recorded → "service unavailable", never green. The daemon
+writes check results every 15 s; the app only displays them.
+
+## 10. Data flow for dependency discovery
+
+1. While a strict session runs, a blocked flow with an identified host and no
+   explicit deny rule (default deny) creates or updates a pending suggestion
+   with: host, profile, session, first/last seen, count, source apps, related
+   allowed domain (label-suffix heuristic), confidence (`likely` for a
+   subdomain, `possible` for a shared parent, `unknown` otherwise) and a plain
+   explanation.
+2. Nothing is approved automatically. The host stays blocked.
+3. The user approves (outside a strict session) or rejects at any time.
+   Approval adds an exact allow rule to the profile; rejection is remembered.
+
+## 11. Study environment
+
+`StudyEnvironmentPlan` contains only: applications allowed by the active
+snapshot (or profile), local files that exist, and lecture URLs whose host is
+allowed. Everything else is listed as skipped with a reason. Local files work
+offline; lecture URLs need internet and this is stated to the user.
+
+## 12. Deployment (macOS)
+
+- `/Applications/FOCUS LOCK.app` — SwiftUI app, `com.focuslock.app`.
+- `FOCUS LOCK.app/Contents/Library/SystemExtensions/com.focuslock.app.filter.systemextension`
+  and `…dnsproxy.systemextension` — Network Extension system extensions.
+- `/Library/Application Support/FocusLock/FocusLockDaemon` — root LaunchDaemon
+  binary; plist `com.focuslock.daemon.plist`.
+- `/Library/Application Support/FocusLock/focuslock.sqlite`,
+  `active-policy.json`, `decision-log.jsonl`.
+- `/Library/Logs/FocusLock/daemon.log`.
+
+See docs/BUILDING_MACOS.md. Packaging, notarization and the activation wizard
+are not done yet (TASKS.md M3/M8).
