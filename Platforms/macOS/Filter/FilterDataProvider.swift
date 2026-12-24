@@ -1,6 +1,7 @@
 import Foundation
 import Network
 import NetworkExtension
+import Security
 import FocusLockCore
 import FocusLockXPC
 
@@ -82,7 +83,13 @@ final class FilterDataProvider: NEFilterDataProvider {
             return .allow()
         }
 
-        let sourceApp = socketFlow.sourceAppIdentifier
+        // NEFilterFlow.sourceAppIdentifier is iOS-only (marked unavailable in
+        // macOS). On macOS the source application comes from
+        // sourceAppAuditToken, resolved to the code signing identifier (the
+        // bundle identifier for standard signed apps).
+        let sourceApp: String? = socketFlow.sourceAppAuditToken.flatMap {
+            SourceAppIdentifier.signingIdentifier(fromAuditToken: $0)
+        }
         let now = Date()
 
         guard let policy = loadPolicy() else {
@@ -130,5 +137,36 @@ final class FilterDataProvider: NEFilterDataProvider {
             failureOrUncertainty: hostKnown ? nil : "The hostname could not be identified for this flow. It was blocked by default deny."
         ))
         return decision.allowed ? .allow() : .drop()
+    }
+}
+
+/// Resolves the source application of a flow from its audit token.
+/// NEFilterFlow.sourceAppIdentifier is not available on macOS, so the code
+/// signing identifier is read with the Security framework. Returns nil when
+/// the process cannot be resolved; callers must not treat nil as allowed.
+enum SourceAppIdentifier {
+
+    static func signingIdentifier(fromAuditToken token: Data) -> String? {
+        let attributes = [kSecGuestAttributeAudit as String: token] as CFDictionary
+        var code: SecCode?
+        guard SecCodeCopyGuestWithAttributes(nil, attributes, [], &code) == errSecSuccess,
+              let guestCode = code else {
+            return nil
+        }
+        var staticCode: SecStaticCode?
+        guard SecCodeCopyStaticCode(guestCode, [], &staticCode) == errSecSuccess,
+              let resolvedStaticCode = staticCode else {
+            return nil
+        }
+        var information: CFDictionary?
+        let flags = SecCSFlags(rawValue: UInt32(kSecCSSigningInformation))
+        guard SecCodeCopySigningInformation(resolvedStaticCode, flags, &information) == errSecSuccess,
+              let info = information as? [String: Any] else {
+            return nil
+        }
+        if let identifier = info[kSecCodeInfoIdentifier as String] as? String, !identifier.isEmpty {
+            return identifier
+        }
+        return nil
     }
 }

@@ -1,5 +1,11 @@
 import Foundation
+import NetworkExtension
 
-// Entry point of the Network Extension DNS proxy app extension
-// (NSExtensionPointIdentifier: com.apple.networkextension.dns-proxy).
-NSExtensionMain()
+// Entry point of the Network Extension DNS proxy system extension
+// (packaged as a .systemextension bundle with an NEProviderClasses mapping in
+// Info.plist). NSExtensionMain() is for app extensions and is not available
+// on macOS; system extensions start with startSystemExtensionMode().
+autoreleasepool {
+    NEProvider.startSystemExtensionMode()
+}
+dispatchMain()

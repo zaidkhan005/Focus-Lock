@@ -64,6 +64,7 @@ targets += [
         path: "Platforms/macOS/Filter",
         linkerSettings: [
             .linkedFramework("NetworkExtension"),
+            .linkedFramework("Security"),
         ]
     ),
     // Network Extension DNS proxy app extension.
