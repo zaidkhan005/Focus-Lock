@@ -65,7 +65,7 @@ final class DNSProxyProvider: NEDNSProxyProvider {
         flow.readDatagrams { [weak self, weak flow] datagrams, endpoints, error in
             guard let self = self, let flow = flow else { return }
             if error != nil {
-                flow.closeWrite()
+                flow.closeWrite(withCompletionHandler: nil)
                 return
             }
             guard let datagrams = datagrams, let endpoints = endpoints, !datagrams.isEmpty else {
@@ -181,7 +181,7 @@ final class DNSProxyProvider: NEDNSProxyProvider {
         let settings = systemDNSSettings ?? []
         var result: [String] = []
         for entry in settings {
-            for server in entry.servers ?? [] {
+            for server in entry.servers {
                 let trimmed = server.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !trimmed.isEmpty, DomainRules.isIPAddress(trimmed) {
                     result.append(trimmed)
