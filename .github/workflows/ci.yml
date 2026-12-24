@@ -5,6 +5,9 @@ on:
     branches: ["**"]
   pull_request:
 
+permissions:
+  contents: write
+
 jobs:
   core-linux:
     name: Core tests (Linux, Swift 6.1)
@@ -17,7 +20,25 @@ jobs:
       - name: Build
         run: swift build
       - name: Test
-        run: swift test
+        shell: bash
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee "$RUNNER_TEMP/linux-test.log"
+      - name: Publish Linux test log to ci-logs-linux branch
+        if: failure()
+        shell: bash
+        run: |
+          if [ ! -f "$RUNNER_TEMP/linux-test.log" ]; then exit 0; fi
+          mkdir -p "$RUNNER_TEMP/ci-logs"
+          cp "$RUNNER_TEMP/linux-test.log" "$RUNNER_TEMP/ci-logs/linux-test.log"
+          echo "sha=$GITHUB_SHA run=$GITHUB_RUN_ID" > "$RUNNER_TEMP/ci-logs/linux-test.info"
+          cd "$RUNNER_TEMP/ci-logs"
+          git init -q -b ci-logs-linux
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Linux test log for ${GITHUB_SHA}"
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ci-logs-linux
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: CLI smoke test
         run: |
           set -e
@@ -70,5 +91,39 @@ jobs:
             tail -c 60000 "$RUNNER_TEMP/macos-build.log" || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish macOS build log to ci-logs-macos branch
+        # The step log needs a login to download. On failure, push the log to a
+        # dedicated branch that anyone can read from raw.githubusercontent.com.
+        if: failure()
+        shell: bash
+        run: |
+          if [ ! -f "$RUNNER_TEMP/macos-build.log" ]; then exit 0; fi
+          mkdir -p "$RUNNER_TEMP/ci-logs"
+          cp "$RUNNER_TEMP/macos-build.log" "$RUNNER_TEMP/ci-logs/macos-build.log"
+          echo "sha=$GITHUB_SHA run=$GITHUB_RUN_ID" > "$RUNNER_TEMP/ci-logs/macos-build.info"
+          cd "$RUNNER_TEMP/ci-logs"
+          git init -q -b ci-logs-macos
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "macOS build log for ${GITHUB_SHA}"
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ci-logs-macos
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Run core tests
-        run: swift test
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee "$RUNNER_TEMP/macos-test.log"
+      - name: Publish macOS test log to ci-logs-macos branch
+        if: failure()
+        shell: bash
+        run: |
+          if [ ! -f "$RUNNER_TEMP/macos-test.log" ]; then exit 0; fi
+          mkdir -p "$RUNNER_TEMP/ci-logs-test"
+          cp "$RUNNER_TEMP/macos-test.log" "$RUNNER_TEMP/ci-logs-test/macos-test.log"
+          echo "sha=$GITHUB_SHA run=$GITHUB_RUN_ID" > "$RUNNER_TEMP/ci-logs-test/macos-test.info"
+          cd "$RUNNER_TEMP/ci-logs-test"
+          git init -q -b ci-logs-macos-test
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "macOS test log for ${GITHUB_SHA}"
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ci-logs-macos-test
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

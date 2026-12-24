@@ -439,7 +439,7 @@ struct LogsView: View {
                 HStack {
                     Text(entry.result.rawValue.uppercased())
                         .font(.caption.bold())
-                        .foregroundStyle(entry.result == .blocked ? .red : (entry.result == .allowed ? .green : .secondary))
+                        .foregroundStyle(entry.result == .blocked ? Color.red : (entry.result == .allowed ? Color.green : Color.secondary))
                     Text("\(entry.category.rawValue)/\(entry.mechanism)").font(.caption).foregroundStyle(.secondary)
                     Spacer()
                     Text(entry.timestamp.formatted(date: .abbreviated, time: .standard)).font(.caption).foregroundStyle(.secondary)

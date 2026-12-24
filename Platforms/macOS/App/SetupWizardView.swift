@@ -288,7 +288,7 @@ struct SetupWizardView: View {
     private func statusRow(_ title: String, _ value: String, ok: Bool) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: ok ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(ok ? .green : .secondary)
+                .foregroundStyle(ok ? Color.green : Color.secondary)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.callout.bold())
                 Text(value).font(.caption).foregroundStyle(.secondary)
