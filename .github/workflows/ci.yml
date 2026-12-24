@@ -35,13 +35,17 @@ jobs:
           ./.build/debug/focuslock-cli --db "$DB" doctor
 
   core-macos:
-    name: Core tests (macOS)
+    name: Build all targets and test core (macOS)
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - name: Show Swift version
         run: swift --version
-      - name: Build and test core
-        # The macOS-only platform targets need Developer ID entitlements and
-        # are not compiled in CI yet. See TASKS.md (M3/M4).
+      - name: Build all targets including the macOS platform layer
+        # Compiles FocusLockApp, FocusLockDaemon, FocusLockFilter,
+        # FocusLockDNSProxy and FocusLockXPC with the real Apple frameworks.
+        # Signing and entitlements are not needed to compile. If this step
+        # fails, record and fix the compile errors (see TASKS.md).
+        run: swift build
+      - name: Run core tests
         run: swift test

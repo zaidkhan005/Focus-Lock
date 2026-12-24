@@ -41,7 +41,16 @@ while index < arguments.count {
 
 do {
     try FileManager.default.createDirectory(at: stateDirectory, withIntermediateDirectories: true)
+    // The shared directory is root-owned. It must be searchable (0755) so the
+    // network extensions can read the policy file and write heartbeats and
+    // decision records. The policy and log files themselves are world-readable
+    // but only root can write them (the directory is root-owned). The
+    // database stays private (0600).
+    try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stateDirectory.path)
     let store = try FocusLockStore(path: databasePath)
+    for suffix in ["", "-wal", "-shm"] {
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: databasePath + suffix)
+    }
     let service = FocusLockService(store: store)
     let daemon = DaemonService(service: service, stateDirectory: stateDirectory)
 

@@ -47,9 +47,9 @@ Developer account.
 | Study environment plan | Tested | ServiceTests |
 | Profile export/import | Tested | ServiceTests |
 | CLI (`focuslock-cli`) | Tested | Smoke test on Linux (profile, rules, session, check, stop refused, curiosity, status, doctor) |
-| SwiftUI app compiles and runs on macOS | Blocked | Source written; needs macOS host + Xcode |
+| SwiftUI app compiles and runs on macOS | Blocked | Source written and syntax-parsed only; needs macOS host + Xcode |
 | Profile / rules / schedule editors in UI | Not started | CLI covers these for now |
-| First-run setup wizard | Not started | Needs NE activation APIs |
+| First-run setup wizard | Implemented (not compiled) | App/SetupWizardView.swift: welcome, limits, install/enable permissions, Maximum Lock account check, health finish step |
 | Global curiosity hotkey outside app | Not started | In-app shortcut only (untested) |
 | Break reminders UI | Not started | Break policy exists in core; never unlocks |
 
@@ -60,7 +60,10 @@ Developer account.
 | Content filter provider (`NEFilterDataProvider`) | Implemented (not compiled) | Platforms/macOS/Filter; compiles only on macOS |
 | DNS proxy provider (`NEDNSProxyProvider`) | Implemented (not compiled) | Platforms/macOS/DNSProxy; UDP only; NXDOMAIN for blocked |
 | Shared policy file + decision log protocol | Implemented (not compiled) | Platforms/macOS/Shared |
-| Extension activation (OSSystemExtensionRequest + filter/DNS config save) | **Not started** | Required before the extensions actually run on a Mac |
+| Extension activation (`OSSystemExtensionRequest` + `NEFilterManager`/`NEDNSProxyManager` save) | Implemented (not compiled) | App/ExtensionActivationController.swift: activate both extensions, wait for approval, enable both configurations, check state, deactivate |
+| Extension heartbeats + daemon heartbeat health checks | Tested (core helpers) / Implemented (providers + daemon) | `HeartbeatWriter`, `LocalFileLog` tested (9 ExtensionSupportTests); providers write heartbeats; daemon checks age + live pid |
+| Decision-log rotation without losing records | Tested (helpers) / Implemented (daemon) | Append with `O_APPEND` per record; daemon renames the live file before reading |
+| First compile of macOS platform targets | Blocked | No macOS host here; syntax-parsed with `swiftc -parse`; CI macOS job now runs `swift build` to surface real compile errors |
 | Entitlements/Info.plist/daemon plist templates | Implemented | Platforms/macOS/Config; Team IDs must be replaced |
 | macOS packaging + notarization | Not started | docs/BUILDING_MACOS.md describes the manual flow |
 | macOS hardware tests (per browser, QUIC, DoH/DoT, redirects, CDN, video, IPv6, VPN, proxy, direct IP) | Blocked | No macOS host |
@@ -124,8 +127,11 @@ Developer account.
 ## Known blockers
 
 1. **No macOS host and no Apple Developer account in this environment.**
-   The macOS platform targets, permissions, extension activation and all
-   hardware tests are blocked on this.
-2. **Activation flow** must be written before website enforcement can run
-   on a Mac (Milestone 3).
+   The macOS platform targets have never been compiled or run, and all
+   hardware tests are blocked on this. Every macOS source file passes a
+   Swift syntax parse; type errors may remain until the first real build
+   (CI macOS job runs `swift build`).
+2. **Prompts and entitlements must be verified on a Mac**: system extension
+   approval, filter/DNS configuration save, per-browser hostname coverage,
+   heartbeat freshness from the daemon.
 3. Open research questions Q1–Q7 in RESEARCH.md.

@@ -5,18 +5,36 @@ import FocusLockXPC
 @main
 struct FocusLockApp: App {
     @StateObject private var model = AppModel()
+    @StateObject private var activation = ExtensionActivationController()
+    @AppStorage("focuslock.setupCompleted") private var setupCompleted = false
+    @State private var showWizard = false
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ContentView(showWizard: $showWizard)
                 .environmentObject(model)
+                .environmentObject(activation)
                 .frame(minWidth: 980, minHeight: 640)
-                .task { model.refresh() }
+                .task {
+                    if !setupCompleted {
+                        showWizard = true
+                    }
+                    model.refresh()
+                    activation.refreshStatus()
+                }
         }
         .commands {
             CommandMenu("FOCUS LOCK") {
-                Button("Refresh") { model.refresh() }
-                    .keyboardShortcut("r", modifiers: [.command])
+                Button("Setup Wizard…") {
+                    showWizard = true
+                    model.refresh()
+                    activation.refreshStatus()
+                }
+                Button("Refresh") {
+                    model.refresh()
+                    activation.refreshStatus()
+                }
+                .keyboardShortcut("r", modifiers: [.command])
             }
         }
     }
@@ -26,6 +44,8 @@ struct FocusLockApp: App {
 
 struct ContentView: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var activation: ExtensionActivationController
+    @Binding var showWizard: Bool
     @State private var selection: SidebarItem? = .dashboard
     @State private var captureText = ""
     @State private var capturePriority: CuriosityPriority = .normal
@@ -38,6 +58,7 @@ struct ContentView: View {
         case sessions = "Sessions"
         case logs = "Logs"
         case curiosity = "Curiosity Inbox"
+        case setup = "Setup"
         case diagnostics = "Diagnostics"
 
         var id: String { rawValue }
@@ -49,6 +70,7 @@ struct ContentView: View {
             case .sessions: return "timer"
             case .logs: return "list.bullet.rectangle"
             case .curiosity: return "lightbulb"
+            case .setup: return "wand.and.stars"
             case .diagnostics: return "stethoscope"
             }
         }
@@ -90,7 +112,18 @@ struct ContentView: View {
                     case .sessions: SessionsView()
                     case .logs: LogsView()
                     case .curiosity: CuriosityView()
-                    case .diagnostics: DiagnosticsView(showRecovery: $showRecovery, recoveryReason: $recoveryReason)
+                    case .setup: SetupSummaryView(openWizard: { showWizard = true })
+                    case .diagnostics:
+                        DiagnosticsView(showRecovery: $showRecovery, recoveryReason: $recoveryReason)
+                            .sheet(isPresented: $showRecovery) {
+                                RecoverySheet(reason: $recoveryReason) {
+                                    model.emergencyRecovery(reason: recoveryReason)
+                                    recoveryReason = ""
+                                    showRecovery = false
+                                } onCancel: {
+                                    showRecovery = false
+                                }
+                            }
                     }
                     CaptureBar(captureText: $captureText, capturePriority: $capturePriority) {
                         model.capture(text: captureText, tags: [], priority: capturePriority)
@@ -111,14 +144,53 @@ struct ContentView: View {
                 }
             }
         }
-        .sheet(isPresented: $showRecovery) {
-            RecoverySheet(reason: $recoveryReason) {
-                model.emergencyRecovery(reason: recoveryReason)
-                recoveryReason = ""
-                showRecovery = false
-            } onCancel: {
-                showRecovery = false
+        .sheet(isPresented: $showWizard) {
+            SetupWizardView(onFinish: { showWizard = false })
+                .environmentObject(model)
+                .environmentObject(activation)
+        }
+    }
+}
+
+// MARK: - Setup summary (reopens the wizard)
+
+struct SetupSummaryView: View {
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var activation: ExtensionActivationController
+    let openWizard: () -> Void
+
+    var body: some View {
+        GroupBox("First-run setup") {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("The setup wizard explains what FOCUS LOCK enforces, installs and enables the two system extensions, and shows whether enforcement is fully or partially active.")
+                HStack {
+                    Button("Open Setup Wizard…") {
+                        activation.refreshStatus()
+                        model.requestDaemonRefresh()
+                        openWizard()
+                    }
+                    Button("Open Login Items & Extensions settings") {
+                        activation.openExtensionSettings()
+                    }
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        GroupBox("Extension status") {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Content filter extension: \(activation.filterState.label)")
+                Text("Content filter configuration: \(activation.contentFilterEnabled ? "Enabled" : "Not enabled")")
+                Text("DNS proxy extension: \(activation.dnsProxyState.label)")
+                Text("DNS proxy configuration: \(activation.dnsProxyEnabled ? "Enabled" : "Not enabled")")
+                if let message = activation.lastMessage {
+                    Text(message).font(.caption).foregroundStyle(.secondary)
+                }
+                Button("Check again") {
+                    activation.refreshStatus()
+                    model.requestDaemonRefresh()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -333,7 +405,7 @@ struct SessionsView: View {
                         pendingProfile = profile
                         minutes = profile.defaultSessionMinutes ?? 45
                     }
-                    .disabled(model.status?.sessionActive ?? true || !model.daemonReachable)
+                    .disabled((model.status?.sessionActive ?? true) || !model.daemonReachable)
                 }
             }
         }

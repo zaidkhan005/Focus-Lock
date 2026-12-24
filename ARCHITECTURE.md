@@ -213,7 +213,45 @@ snapshot (or profile), local files that exist, and lecture URLs whose host is
 allowed. Everything else is listed as skipped with a reason. Local files work
 offline; lecture URLs need internet and this is stated to the user.
 
-## 12. Deployment (macOS)
+## 12. Extension activation and first-run wizard (App)
+
+`ExtensionActivationController` (in the signed app) owns the activation
+sequence, because `OSSystemExtensionRequest` and the Network Extension
+configuration objects belong to the container app:
+
+1. `activationRequest` for `com.focuslock.app.filter` and
+   `com.focuslock.app.dnsproxy`. macOS asks an administrator for approval.
+2. On completion, the app creates and enables the filter configuration
+   (`NEFilterManager`, `NEFilterProviderConfiguration` with sockets and
+   browsers, no packet filter) and the DNS proxy configuration
+   (`NEDNSProxyManager`, `NEDNSProxyProviderProtocol`), then reloads them.
+3. `refreshStatus()` reads the real enabled state from both managers.
+4. `deactivateExtensions()` disables both configurations and requests removal
+   of both system extensions.
+
+`SetupWizardView` is shown on first launch (flag in `UserDefaults`) and can be
+reopened from the sidebar or menu. Steps: welcome; what is and is not enforced;
+permissions (install button, live status, System Settings shortcut); Maximum
+Lock account check; final health report from the daemon.
+
+The daemon has no Network Extension entitlement and does not read the app's
+configurations. It independently verifies the extensions through heartbeat
+files (`extension-heartbeat-<mechanism>.json`, rewritten every 2 s):
+missing file, wrong mechanism, dead pid or age > 8 s all report the component
+as unavailable. The app's report is never used as proof of health.
+
+## 13. Extension-host communication files
+
+- `active-policy.json` — daemon writes atomically (temporary file + POSIX
+  rename, 0644); extensions read it per decision. Missing/unreadable while an
+  extension runs → fail closed (drop / SERVFAIL) and log the failure.
+- `decision-log.jsonl` — extensions append one JSON record per line using a
+  fresh `O_APPEND` open; the daemon renames the live file to a processing
+  name, reads it, then deletes it. Records written during rotation land in
+  the new live file and are not lost.
+- `extension-heartbeat-<mechanism>.json` — extension liveness, 2 s interval.
+
+## 14. Deployment (macOS)
 
 - `/Applications/FOCUS LOCK.app` — SwiftUI app, `com.focuslock.app`.
 - `FOCUS LOCK.app/Contents/Library/SystemExtensions/com.focuslock.app.filter.systemextension`

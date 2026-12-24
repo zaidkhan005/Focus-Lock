@@ -25,8 +25,10 @@ final class DNSProxyProvider: NEDNSProxyProvider {
     private let policyURL = focusLockSharedDirectory.appendingPathComponent(focusLockPolicyFileName)
     private let decisionLogURL = focusLockSharedDirectory.appendingPathComponent(focusLockDecisionLogFileName)
     private let upstreamQueue = DispatchQueue(label: "com.focuslock.dnsproxy.upstream", attributes: .concurrent)
-    private var logHandle: FileHandle?
-    private let logLock = NSLock()
+    private let heartbeat = HeartbeatWriter(
+        mechanism: ExtensionMechanism.dnsProxy,
+        fileURL: focusLockHeartbeatURL(for: ExtensionMechanism.dnsProxy)
+    )
     private let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
@@ -34,19 +36,13 @@ final class DNSProxyProvider: NEDNSProxyProvider {
     }()
 
     override func startProxy(options: [String: Any]?, completionHandler: @escaping (Error?) -> Void) {
-        if !FileManager.default.fileExists(atPath: decisionLogURL.path) {
-            FileManager.default.createFile(atPath: decisionLogURL.path, contents: nil)
-        }
-        logHandle = try? FileHandle(forWritingTo: decisionLogURL)
-        _ = try? logHandle?.seekToEnd()
+        // The heartbeat file proves to the daemon that this extension is alive.
+        heartbeat.start()
         completionHandler(nil)
     }
 
     override func stopProxy(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
-        logLock.lock()
-        try? logHandle?.close()
-        logHandle = nil
-        logLock.unlock()
+        heartbeat.stop()
         completionHandler()
     }
 
@@ -111,11 +107,7 @@ final class DNSProxyProvider: NEDNSProxyProvider {
 
     private func writeDecision(_ record: ExtensionDecisionRecord) {
         guard let data = try? encoder.encode(record) else { return }
-        var line = data
-        line.append(0x0A)
-        logLock.lock()
-        try? logHandle?.write(contentsOf: line)
-        logLock.unlock()
+        LocalFileLog.appendLine(data, to: decisionLogURL)
     }
 
     private func handleQuery(_ query: Data) -> Data? {
@@ -213,9 +205,10 @@ final class DNSProxyProvider: NEDNSProxyProvider {
         let lock = NSLock()
         var result: Data?
         var finished = false
+        // Network.framework expects IPv6 literals without brackets.
         var host = server
-        if host.contains(":") && !host.hasPrefix("[") {
-            host = "[\(host)]"
+        if host.hasPrefix("[") && host.hasSuffix("]") {
+            host = String(host.dropFirst().dropLast())
         }
         let connection = NWConnection(host: NWEndpoint.Host(host), port: 53, using: .udp)
         connection.stateUpdateHandler = { state in

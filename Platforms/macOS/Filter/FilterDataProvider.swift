@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import NetworkExtension
 import FocusLockCore
 import FocusLockXPC
@@ -23,7 +24,10 @@ final class FilterDataProvider: NEFilterDataProvider {
 
     private let policyURL = focusLockSharedDirectory.appendingPathComponent(focusLockPolicyFileName)
     private let decisionLogURL = focusLockSharedDirectory.appendingPathComponent(focusLockDecisionLogFileName)
-    private var logHandle: FileHandle?
+    private let heartbeat = HeartbeatWriter(
+        mechanism: ExtensionMechanism.filter,
+        fileURL: focusLockHeartbeatURL(for: ExtensionMechanism.filter)
+    )
     private let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
@@ -31,19 +35,14 @@ final class FilterDataProvider: NEFilterDataProvider {
     }()
 
     override func startFilter(completionHandler: @escaping (Error?) -> Void) {
-        // Create the decision log file if it does not exist and keep a handle
-        // for appending. The daemon drains and truncates this file.
-        if !FileManager.default.fileExists(atPath: decisionLogURL.path) {
-            FileManager.default.createFile(atPath: decisionLogURL.path, contents: nil)
-        }
-        logHandle = try? FileHandle(forWritingTo: decisionLogURL)
-        _ = try? logHandle?.seekToEnd()
+        // The heartbeat file proves to the daemon that this extension is alive.
+        // The daemon checks its age on every health refresh.
+        heartbeat.start()
         completionHandler(nil)
     }
 
     override func stopFilter(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
-        try? logHandle?.close()
-        logHandle = nil
+        heartbeat.stop()
         completionHandler()
     }
 
@@ -57,10 +56,8 @@ final class FilterDataProvider: NEFilterDataProvider {
     }
 
     private func writeDecision(_ record: ExtensionDecisionRecord) {
-        guard let handle = logHandle, let data = try? encoder.encode(record) else { return }
-        var line = data
-        line.append(0x0A)
-        try? handle.write(contentsOf: line)
+        guard let data = try? encoder.encode(record) else { return }
+        LocalFileLog.appendLine(data, to: decisionLogURL)
     }
 
     // MARK: Flow handling

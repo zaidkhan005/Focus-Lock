@@ -71,6 +71,17 @@ final class AppModel: ObservableObject {
         fetchLogs()
     }
 
+    /// Asks the daemon to refresh session state, rewrite the policy file and
+    /// re-run its enforcement health checks, then reloads the app's view.
+    func requestDaemonRefresh() {
+        guard let proxy = proxy() else { return }
+        proxy.refresh { [weak self] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                self?.refresh()
+            }
+        }
+    }
+
     func fetchLogs() {
         guard let proxy = proxy() else { return }
         proxy.fetchRecentLogs(100) { [weak self] data, _ in

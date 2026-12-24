@@ -21,26 +21,29 @@ tested on Linux with Swift 6.1:
   wildcards, application allowlist, profiles, scheduler (time zones, DST,
   holidays, overrides, overlaps), strict-session deadline engine with restart
   recovery and clock-tamper handling, dependency discovery, curiosity capture,
-  local logs with CSV/JSON export, enforcement health evaluation, and a SQLite
-  store with a mirrored session state.
+  local logs with CSV/JSON export, enforcement health evaluation, extension
+  policy evaluation, heartbeats, local log helpers, and a SQLite store with a
+  mirrored session state.
 - `focuslock-cli`: a local command-line client for the whole core. It runs on
   macOS and Linux.
-- 76 automated tests (`swift test`).
+- 85 automated tests (`swift test`).
 
-Written but **not yet compiled or run on macOS** (no macOS host or Apple
-Developer signing credentials were available during this milestone):
+Written but **not yet compiled or run on macOS** (this environment is a Linux
+VM with no macOS SDK and no Apple Developer signing credentials):
 
 - `Platforms/macOS/Filter`: Network Extension content filter provider.
 - `Platforms/macOS/DNSProxy`: Network Extension DNS proxy provider.
 - `Platforms/macOS/Daemon`: root enforcement daemon with XPC service,
-  schedule loop, application termination, health checks and administrator-
-  authorized emergency recovery.
+  schedule loop, application termination, heartbeat-based health checks and
+  administrator-authorized emergency recovery.
 - `Platforms/macOS/App`: SwiftUI app (dashboard, sessions, logs, curiosity
-  capture, diagnostics).
+  capture, diagnostics) with the **extension activation flow** (system
+  extension request plus content filter and DNS proxy configuration) and the
+  **first-run setup wizard**.
 
-Not built yet: filter activation/setup wizard, profile editor UI, app
-packaging/notarization, macOS hardware tests. See [TASKS.md](TASKS.md) and
-[ROADMAP.md](ROADMAP.md).
+Not built yet: profile editor UI, app packaging/notarization, and all macOS
+hardware tests. The macOS sources pass a Swift syntax check only. See
+[TASKS.md](TASKS.md) and [ROADMAP.md](ROADMAP.md).
 
 ## Quick start (core and CLI on any host)
 

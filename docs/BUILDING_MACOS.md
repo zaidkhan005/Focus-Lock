@@ -94,28 +94,39 @@ sudo launchctl bootstrap system /Library/LaunchDaemons/com.focuslock.daemon.plis
 ```
 
 Copy `FOCUS LOCK.app` to `/Applications`. The daemon creates the SQLite
-database, the policy file and the decision log in
-`/Library/Application Support/FocusLock/` (root-owned, 0700 directory, policy
-file 0644).
+database (0600), the policy file (0644), the decision log and the extension
+heartbeats in `/Library/Application Support/FocusLock/` (root-owned, 0755
+directory so the extensions can read the policy and write heartbeats and
+decision records; only root can modify them).
 
-## 5. Approve the system extensions (administrator)
+## 5. Run the setup wizard (approve the system extensions as administrator)
 
-The app does **not yet** request activation. Until the activation flow is
-implemented (TASKS.md M3), the extensions must be activated from a small
-helper or an Xcode debug session calling `OSSystemExtensionRequest` for
-`com.focuslock.app.filter` and `com.focuslock.app.dnsproxy`, then creating and
-saving the filter configuration with `NEFilterManager.shared()` and the DNS
-proxy configuration with `NEDNSProxyManager.shared()`.
+Launch `FOCUS LOCK.app` from `/Applications`. On first launch the setup wizard
+opens automatically (it can be reopened from the sidebar **Setup** or the
+**FOCUS LOCK** menu).
 
-After activation:
+1. Read the “What is enforced” and limits pages.
+2. On “Install and enable”, press **Install and enable extensions…**. macOS
+   asks for an administrator password, then asks you to approve the two
+   system extensions in System Settings → General → Login Items & Extensions
+   (macOS 15+) or Privacy & Security (older). The app shows “Waiting for
+   administrator approval”; approve FOCUS LOCK there, return to the wizard
+   and press **Check again** if the status does not update by itself.
+3. After both extensions are active, the app enables the content filter
+   (`NEFilterManager`) and the DNS proxy (`NEDNSProxyManager`) automatically.
+   The status rows show the real enabled state.
+4. Confirm with `systemextensionsctl list` and check the daemon log:
+   `tail -f /Library/Logs/FocusLock/daemon.log`.
+5. On the final page the wizard shows the daemon's enforcement health.
+   “Fully enforced” appears only when the daemon, content filter, DNS proxy
+   and deadline recovery report `ok`. The daemon verifies the extensions
+   through their heartbeat files, not through the app's report.
 
-1. Approve the extensions in System Settings → General → Login Items &
-   Extensions (macOS 15+) or Privacy & Security (older).
-2. Confirm with `systemextensionsctl list`.
-3. Check the daemon log: `tail -f /Library/Logs/FocusLock/daemon.log`.
-4. Open the app. The Diagnostics and Dashboard health panel must show real
-   states. "Fully enforced" is only shown when the daemon, content filter, DNS
-   proxy and deadline recovery all report `ok`.
+If activation fails, the wizard shows the error text. Common causes: the app
+is not in `/Applications`, the extensions are not embedded in
+`Contents/Library/SystemExtensions`, or the build is not signed with the
+Network Extension entitlements and matching Team ID. These steps have not
+been tested on hardware yet (see TASKS.md).
 
 ## 6. Uninstall
 

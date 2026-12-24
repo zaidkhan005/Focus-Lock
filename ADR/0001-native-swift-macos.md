@@ -21,7 +21,7 @@ core logic run on Linux.
 ## Consequences
 
 - Lowest memory/CPU/startup cost; direct access to all required APIs.
-- Core logic is testable on Linux (`swift test`, 76 tests) but the macOS
+- Core logic is testable on Linux (`swift test`, 85 tests) but the macOS
   targets cannot be compiled in the current Linux environment; they need a
   Mac and Apple signing credentials. CI includes a macOS job for `swift test`.
 - Distribution packaging (app bundle, system extension bundles, codesign,

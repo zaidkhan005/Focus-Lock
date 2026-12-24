@@ -44,7 +44,7 @@ is missing profile/schedule editors.
 - [x] Command-line client end to end. (Tested smoke)
 - [ ] SwiftUI app compiled and run on macOS. (Implemented, not compiled — blocked on macOS host)
 - [ ] Profile/rule/schedule editors in the UI. (Not started)
-- [ ] First-run setup wizard (permissions, limitations, health). (Not started)
+- [x] First-run setup wizard source (permissions, limitations, health). (Implemented, not compiled)
 - [ ] Global curiosity capture hotkey (outside the app window). (Not started)
 
 Acceptance: a user can create a profile, add allow rules, start a strict
@@ -59,8 +59,9 @@ Not met until macOS verification.
 - [x] DNS proxy provider source. (Implemented, not compiled)
 - [x] Dependency discovery logic. (Tested at core level)
 - [x] Diagnostics/health model. (Tested at core level)
-- [ ] Activation flow: OSSystemExtensionRequest for both extensions and
-      NEFilterManager/NEDNSProxyManager configuration save. (Not started — required before the filter actually runs)
+- [x] Activation flow: OSSystemExtensionRequest for both extensions and
+      NEFilterManager/NEDNSProxyManager configuration save. (Implemented, not compiled)
+- [x] Extension heartbeats + daemon heartbeat health checks. (Core helpers tested; providers/daemon implemented, not compiled)
 - [ ] Extension decision log drain verified on macOS. (Implemented, not tested)
 - [ ] macOS hardware tests: per-browser hostname coverage (Safari, Firefox,
       Chrome, Edge, Arc), QUIC, DoH/DoT, redirects, CDN, video, IPv6,

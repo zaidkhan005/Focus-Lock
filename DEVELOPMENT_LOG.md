@@ -78,3 +78,82 @@
 - No hardware tests; no performance measurements; no packaging/notarization.
 - CI workflow not yet executed on GitHub.
 - No commits made yet; changes are in the working tree at time of writing.
+
+## 2026-12-24 — Extension activation flow, setup wizard, heartbeats (second pass)
+
+### Environment
+
+Same Linux VM and Swift 6.1 toolchain under `/tmp/swift` as above. No macOS
+SDK, no Apple Developer account. The macOS Swift sources can only be
+syntax-parsed here (`swiftc -parse`); they cannot be type-checked or linked.
+
+### Implemented
+
+- `Platforms/macOS/App/ExtensionActivationController.swift`: activates
+  `com.focuslock.app.filter` and `com.focuslock.app.dnsproxy` through
+  `OSSystemExtensionRequest` delegates (approval, result, failure, replace),
+  enables the content filter (`NEFilterManager` +
+  `NEFilterProviderConfiguration`: sockets, browsers, no packets) and the DNS
+  proxy (`NEDNSProxyManager` + `NEDNSProxyProviderProtocol`), reads real
+  enabled state, deactivation path, opens the Login Items & Extensions pane.
+- `Platforms/macOS/App/SetupWizardView.swift`: 5-step first-run wizard
+  (welcome, what is enforced / not enforced, permissions with live status and
+  install button, Maximum Lock account check, final daemon health report).
+  Skippable; reopenable from the sidebar “Setup” section and the FOCUS LOCK
+  menu; completion stored in `UserDefaults`.
+- `FocusLockApp.swift`: wizard wiring, activation environment object, “Setup”
+  sidebar item, moved recovery sheet to Diagnostics, fixed session button
+  `disabled` precedence bug.
+- `AppModel.requestDaemonRefresh()` triggers daemon health refresh.
+- Heartbeats: extensions rewrite `extension-heartbeat-<mechanism>.json`
+  every 2 s. The daemon no longer calls `NEFilterManager`/`NEDNSProxyManager`
+  (it has no entitlement to read the app's configurations); it checks the
+  heartbeat age, the mechanism name and that the heartbeat pid is alive.
+- Decision-log rotation: extensions append each record with a fresh
+  `O_APPEND` open; the daemon renames the live file before reading. Earlier
+  code held a long-lived handle, which would have lost records or left null
+  bytes after truncation.
+- Moved shared extension logic into `FocusLockCore/ExtensionSupport.swift`
+  (`ActivePolicyFile`, `ExtensionPolicyEvaluator`, `ExtensionDecisionRecord`,
+  `LocalFileLog`, `HeartbeatWriter`) so it is testable on Linux. Shared
+  macOS file keeps XPC protocol, status payload and constants.
+- Daemon `main.swift`: creates the shared directory with mode 0755 and sets
+the database files to 0600 (extensions must be able to read the policy file
+and write heartbeats/decision records).
+- CI: the macOS job now runs `swift build` (compiles the platform targets
+  with real Apple frameworks) before `swift test`.
+
+### Bugs found and fixed in this pass
+
+- `LocalFileLog.writeAtomic` used `FileManager.replaceItemAt`, which fails
+  when the destination file does not exist. That broke the first heartbeat
+  write in tests and would have broken the first policy-file write and the
+  daemon's policy writer on macOS. Replaced with POSIX `rename`; the daemon's
+  policy writer now uses `LocalFileLog.writeAtomic`.
+- DNS proxy wrapped IPv6 upstream addresses in brackets for `NWEndpoint.Host`;
+  Network.framework expects the literal without brackets. Fixed.
+- Two default-action buttons in one wizard step; removed the duplicate.
+- Daemon application-monitor had a doubled optional from `try?` on an
+  optional-returning call; rewritten with an explicit `do/catch`.
+- Argument order in a new test (`Profile` initializer).
+
+### Checks run
+
+- `swift build` and `swift test` (Linux, Swift 6.1): **85 tests, 0 failures**
+  (9 suites; 9 new tests in ExtensionSupportTests: policy file mapping,
+  evaluator parity with core, temporary exceptions, app allowlist, decision
+  record to log mapping, append/rotation, atomic write permissions, heartbeat
+  writer, JSON round trip).
+- `swiftc -parse` on all 11 macOS Swift files: all pass (syntax only).
+- `swift build` does not compile the macOS targets on Linux (manifest adds
+  them inside `#if os(macOS)`), so **no type-check or link was done**.
+
+### Not verified / not done
+
+- The macOS targets are still not compiled: the requested “compile the macOS
+  targets and fix errors” step is **blocked on this host** (no macOS SDK).
+  The first real compile will happen on a Mac or in the macOS CI job.
+- No runtime test of extension activation, System Settings approval,
+  heartbeat freshness, or the wizard UI.
+- Profile/rule/schedule editors, packaging/notarization and hardware tests
+  remain open.

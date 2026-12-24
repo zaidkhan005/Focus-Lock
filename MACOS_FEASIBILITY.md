@@ -136,13 +136,32 @@ remain blocked; allowed destinations are unreachable. The timer uses local
 clocks. The health system distinguishes "network unavailable" (not an
 enforcement failure) from "enforcement unavailable" (a failure).
 
-## 7. Open hardware verification list
+## 7. Activation flow (implemented in the app, not yet tested on hardware)
+
+The first-run setup wizard and `ExtensionActivationController` are now written
+in `Platforms/macOS/App`: they request activation of both system extensions,
+wait for administrator approval, create and enable the content filter and DNS
+proxy configurations, report the real enabled state, and offer a deactivation
+path. The daemon does not read the app's Network Extension configurations; it
+checks extension liveness through heartbeat files written every 2 seconds and
+verifies that the heartbeat process is alive. Missing or old heartbeats make
+the component unavailable in health.
+
+What still needs hardware verification: that activation succeeds on a
+personally owned Mac signed with Developer ID and the `-systemextension`
+entitlements (Q1), that `NEFilterProviderConfiguration(filterSockets: true,
+filterBrowsers: true, filterPackets: false)` delivers all browser and app
+flows, and that the heartbeat files are written and readable in the expected
+configuration.
+
+## 8. Open hardware verification list
 
 These must be tested on a real Mac (ideally the M2 Air target) before any
 release claim. They are listed in ROADMAP.md M3/M4 and in THREAT_MODEL.md:
 
 1. Filter activation without supervision (Q1); system extension approval
-   flow; filter configuration persistence across reboot.
+   flow; filter/DNS configuration enablement from the setup wizard; filter
+   persistence across reboot; heartbeat checks in the daemon.
 2. `remoteHostname` coverage per browser on macOS 26 (Safari, Firefox, Chrome,
    Edge, Arc) and for native apps.
 3. DNS proxy activation, UDP forwarding, NXDOMAIN behaviour, DoH/DoT bypass.

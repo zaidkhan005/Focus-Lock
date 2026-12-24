@@ -2,8 +2,8 @@ import Foundation
 import FocusLockCore
 import FocusLockXPC
 import AppKit
-import NetworkExtension
 import Security
+import Darwin
 
 /// Root enforcement service: XPC endpoint and periodic enforcement loop.
 final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProtocol {
@@ -87,7 +87,6 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
         writePolicyFile()
         drainExtensionDecisions()
         enforceApplicationPolicy()
-        refreshNetworkHealth()
     }
 
     /// Writes the frozen policy for the network extensions. The write is
@@ -117,40 +116,41 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
     }
 
     private func writeAtomically(_ payload: ActivePolicyFile) {
-        do {
-            let data = try encoder.encode(payload)
-            let tempURL = stateDirectory.appendingPathComponent(".active-policy.\(getpid()).tmp")
-            try data.write(to: tempURL, options: .atomic)
-            _ = try FileManager.default.replaceItemAt(policyFileURL, withItemAt: tempURL)
-            // The extensions may run as a different user; keep the file
-            // readable but not writable by others.
-            try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: policyFileURL.path)
-        } catch {
-            daemonLog("writeAtomically policy failed: \(error.localizedDescription)")
+        guard let data = try? encoder.encode(payload) else {
+            daemonLog("writeAtomically policy: encoding failed")
+            return
+        }
+        // LocalFileLog.writeAtomic writes a temporary file and renames it over
+        // the destination (mode 0644). It also works when the policy file does
+        // not exist yet, which is the normal state on first start.
+        if !LocalFileLog.writeAtomic(data, to: policyFileURL) {
+            daemonLog("writeAtomically policy failed")
         }
     }
 
     /// Reads decision records appended by the network extensions and stores
-    /// them in the local log.
+    /// them in the local log. The live file is renamed before reading
+    /// (rotation). Extensions open the live path fresh for each append, so a
+    /// record written during rotation goes into a new file and is not lost.
     private func drainExtensionDecisions() {
         let path = decisionLogURL.path
         guard FileManager.default.fileExists(atPath: path) else { return }
+        let processingURL = stateDirectory.appendingPathComponent(".decision-log.processing.\(getpid()).jsonl")
+        try? FileManager.default.removeItem(at: processingURL)
         do {
-            let contents = try String(contentsOfFile: path, encoding: .utf8)
-            guard !contents.isEmpty else { return }
-            // Truncate first so records are not stored twice if a crash
-            // happens while processing.
-            try Data().write(to: decisionLogURL, options: .atomic)
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .secondsSince1970
-            for line in contents.split(separator: "\n") {
-                guard let data = line.data(using: .utf8) else { continue }
-                if let record = try? decoder.decode(ExtensionDecisionRecord.self, from: data) {
-                    _ = try? service.store.appendLog(record.asLogEntry())
-                }
-            }
+            try FileManager.default.moveItem(at: decisionLogURL, to: processingURL)
         } catch {
-            daemonLog("drainExtensionDecisions: \(error.localizedDescription)")
+            return
+        }
+        defer { try? FileManager.default.removeItem(at: processingURL) }
+        guard let contents = try? String(contentsOf: processingURL, encoding: .utf8), !contents.isEmpty else { return }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        for line in contents.split(separator: "\n") {
+            guard let data = line.data(using: .utf8) else { continue }
+            if let record = try? decoder.decode(ExtensionDecisionRecord.self, from: data) {
+                _ = try? service.store.appendLog(record.asLogEntry())
+            }
         }
     }
 
@@ -164,14 +164,18 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
         guard let snapshot = try? service.activeSession(), snapshot.record.policy.enforceApplicationAllowlist else {
             return
         }
-        let policy = snapshot.record.policy
         for app in NSWorkspace.shared.runningApplications {
             guard app.activationPolicy == .regular else { continue }
             guard let bundleID = app.bundleIdentifier else { continue }
             if bundleID == focusLockAppBundleIdentifier { continue }
             if bundleID == filterBundleIdentifier || bundleID == dnsProxyBundleIdentifier { continue }
-            let decision = (try? service.decideApplication(bundleIdentifier: bundleID, displayName: app.localizedName, mechanism: "app-control")) ?? nil
-            guard let decision = decision, !decision.allowed else { continue }
+            let decision: DomainDecision?
+            do {
+                decision = try service.decideApplication(bundleIdentifier: bundleID, displayName: app.localizedName, mechanism: "app-control")
+            } catch {
+                decision = nil
+            }
+            guard let resolved = decision, !resolved.allowed else { continue }
             if app.forceTerminate() {
                 daemonLog("terminated prohibited application \(bundleID)")
             } else {
@@ -182,6 +186,11 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
 
     // MARK: Health checks
 
+    /// Refreshes all enforcement health from real, local checks. The daemon
+    /// has no Network Extension entitlement, so it does not query
+    /// NEFilterManager or NEDNSProxyManager (those belong to the app). Instead
+    /// it checks the heartbeat files that the extensions rewrite every two
+    /// seconds and confirms that the heartbeat process is still alive.
     private func refreshHealth() {
         var components: [ComponentHealth] = []
         let checkedAt = Date()
@@ -201,84 +210,83 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
             components.append(ComponentHealth(component: .deadlineRecovery, status: .unavailable, detail: "Cannot read session state: \(error.localizedDescription)", checkedAt: checkedAt))
         }
 
-        // Network filter and DNS proxy: real checks against NetworkExtension.
-        let group = DispatchGroup()
-        let lock = NSLock()
-        var networkFilterHealth: ComponentHealth?
-        var dnsProxyHealth: ComponentHealth?
-
-        group.enter()
-        checkFilter { health in
-            lock.lock(); networkFilterHealth = health; lock.unlock()
-            group.leave()
-        }
-        group.enter()
-        checkDNSProxy { health in
-            lock.lock(); dnsProxyHealth = health; lock.unlock()
-            group.leave()
-        }
-        group.enter()
-        checkAccountSetup { health in
-            lock.lock(); components.append(health); lock.unlock()
-            group.leave()
-        }
+        components.append(heartbeatHealth(
+            component: .networkFilter,
+            mechanism: ExtensionMechanism.filter,
+            checkedAt: checkedAt,
+            missingText: "Content filter extension is not running. Install and approve it in the Setup Wizard.",
+            runningText: "Content filter extension is running and enforcing."
+        ))
+        components.append(heartbeatHealth(
+            component: .dnsProxy,
+            mechanism: ExtensionMechanism.dnsProxy,
+            checkedAt: checkedAt,
+            missingText: "DNS proxy extension is not running. Install and approve it in the Setup Wizard.",
+            runningText: "DNS proxy extension is running."
+        ))
 
         // Application control: this daemon always has the polling + terminate
         // mechanism while it runs. Launch prevention is not available without
         // the Endpoint Security entitlement, so the status is "degraded".
-        let appControlStatus: ComponentStatus = NSWorkspace.shared.runningApplications.isEmpty ? .degraded : .degraded
         let appControl = ComponentHealth(
             component: .applicationControl,
-            status: appControlStatus,
+            status: .degraded,
             detail: "Monitors running applications and terminates prohibited ones. Launch prevention is not active (needs the Endpoint Security entitlement).",
             checkedAt: checkedAt
         )
 
-        group.notify(queue: queue) { [weak self] in
+        let accountGroup = DispatchGroup()
+        let accountLock = NSLock()
+        var accountHealth: ComponentHealth?
+        accountGroup.enter()
+        checkAccountSetup { health in
+            accountLock.lock()
+            accountHealth = health
+            accountLock.unlock()
+            accountGroup.leave()
+        }
+        accountGroup.notify(queue: queue) { [weak self] in
             guard let self = self else { return }
             var all = components
-            if let filter = networkFilterHealth { all.append(filter) }
-            if let dns = dnsProxyHealth { all.append(dns) }
+            accountLock.lock()
+            let account = accountHealth
+            accountLock.unlock()
+            if let account = account { all.append(account) }
             all.append(appControl)
             try? self.service.saveHealthComponents(all)
         }
     }
 
-    /// Refreshes only the Network Extension states on each tick (cheap).
-    private func refreshNetworkHealth() {
-        // Full health runs every 15 seconds; see refreshHealth().
-    }
-
-    private func checkFilter(_ completion: @escaping (ComponentHealth) -> Void) {
-        let manager = NEFilterManager.shared()
-        manager.loadFromPreferences { error in
-            let now = Date()
-            if let error = error {
-                completion(ComponentHealth(component: .networkFilter, status: .unavailable, detail: "Cannot load filter configuration: \(error.localizedDescription)", checkedAt: now))
-                return
-            }
-            if manager.isEnabled {
-                completion(ComponentHealth(component: .networkFilter, status: .ok, detail: "Content filter is enabled (grade: \(manager.grade == .firewall ? "firewall" : "inspector")).", checkedAt: now))
-            } else {
-                completion(ComponentHealth(component: .networkFilter, status: .unavailable, detail: "Content filter is not enabled. Approve the system extension and filter configuration.", checkedAt: now))
-            }
+    /// A heartbeat file proves that an extension is running. Missing file,
+    /// old timestamp, wrong mechanism name or dead process all mean the
+    /// mechanism is unavailable; never report ok without evidence.
+    private func heartbeatHealth(
+        component: EnforcementComponent,
+        mechanism: String,
+        checkedAt: Date,
+        missingText: String,
+        runningText: String
+    ) -> ComponentHealth {
+        let url = focusLockHeartbeatURL(for: mechanism)
+        guard let data = try? Data(contentsOf: url) else {
+            return ComponentHealth(component: component, status: .unavailable, detail: missingText, checkedAt: checkedAt)
         }
-    }
-
-    private func checkDNSProxy(_ completion: @escaping (ComponentHealth) -> Void) {
-        let manager = NEDNSProxyManager.shared()
-        manager.loadFromPreferences { error in
-            let now = Date()
-            if let error = error {
-                completion(ComponentHealth(component: .dnsProxy, status: .unavailable, detail: "Cannot load DNS proxy configuration: \(error.localizedDescription)", checkedAt: now))
-                return
-            }
-            if manager.isEnabled {
-                completion(ComponentHealth(component: .dnsProxy, status: .ok, detail: "DNS proxy is enabled.", checkedAt: now))
-            } else {
-                completion(ComponentHealth(component: .dnsProxy, status: .unavailable, detail: "DNS proxy is not enabled. Blocked domains may still resolve for browsers that do not report hostnames.", checkedAt: now))
-            }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        guard let heartbeat = try? decoder.decode(ExtensionHeartbeat.self, from: data), heartbeat.mechanism == mechanism else {
+            return ComponentHealth(component: component, status: .unavailable, detail: "Heartbeat file is unreadable. \(missingText)", checkedAt: checkedAt)
         }
+        if kill(heartbeat.pid, 0) != 0 {
+            return ComponentHealth(component: component, status: .unavailable, detail: "Heartbeat process is not running. \(missingText)", checkedAt: checkedAt)
+        }
+        let age = checkedAt.timeIntervalSince(heartbeat.timestamp)
+        if age > focusLockHeartbeatMaxAge {
+            return ComponentHealth(component: component, status: .unavailable, detail: "Last heartbeat was \(Int(age)) seconds ago. \(missingText)", checkedAt: checkedAt)
+        }
+        if age < -30 {
+            return ComponentHealth(component: component, status: .degraded, detail: "Heartbeat timestamp is in the future; the wall clock may have changed. \(runningText)", checkedAt: checkedAt)
+        }
+        return ComponentHealth(component: component, status: .ok, detail: runningText, checkedAt: checkedAt)
     }
 
     /// Maximum Lock account check. Runs `dscl` and `stat` as root.
@@ -464,6 +472,7 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
                 _ = try self.service.refreshSession()
                 _ = try self.service.applySchedule()
                 self.writePolicyFile()
+                self.refreshHealth()
                 reply(nil)
             } catch {
                 reply(error.localizedDescription)
