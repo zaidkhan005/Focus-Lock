@@ -236,7 +236,11 @@ final class ExtensionSupportTests: XCTestCase {
 
     func testActivePolicyFileRoundTripsThroughJSONWithExtensionCoding() throws {
         let now = utc("2026-01-05T09:30:00Z")
-        let policy = makePolicy(rules: [try DomainRule(rawPattern: "*.example.com", action: .allow)], now: now)
+        // Pin createdAt: the policy file encodes dates as whole seconds since
+        // 1970, so a rule created with the default Date() would lose its
+        // sub-second part and the equality check would fail at random.
+        let rule = try DomainRule(rawPattern: "*.example.com", action: .allow, createdAt: now)
+        let policy = makePolicy(rules: [rule], now: now)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
         let data = try encoder.encode(policy)
