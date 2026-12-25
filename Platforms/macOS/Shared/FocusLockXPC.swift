@@ -188,6 +188,13 @@ public protocol FocusLockDaemonProtocol {
     /// the app opens only the items in the returned plan.
     func fetchStudyPlan(profileID: String, reply: @escaping (Data?, String?) -> Void)
 
+    // MARK: Blocked-page information
+
+    /// JSON-encoded `BlockedPageInfo` for a host during an active strict
+    /// session when the host is blocked. Replies with nil data (and no error)
+    /// when the host is allowed or no strict session is active. Read-only.
+    func blockedPageInfo(host: String, reply: @escaping (Data?, String?) -> Void)
+
     // MARK: Local export
 
     /// CSV or JSON export ("csv" or "json") of all local log entries.

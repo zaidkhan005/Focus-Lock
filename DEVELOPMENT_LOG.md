@@ -487,3 +487,54 @@ and write heartbeats/decision records).
   only, by design). No in-app updater (manual update design only). Endpoint
   Security launch prevention and all packaging/signing/hardware tests remain
   blocked on a Mac and an Apple Developer account.
+
+### macOS CI result for CSV/JSON export from the app
+
+- GitHub Actions run 51786359469 (commit 9843eac): both jobs completed
+  successfully. `core-macos` (job 160097290172, `macos-15-intel`) passed:
+  all targets built and 90 tests passed on macOS; `core-linux` (job
+  160097290576) passed. The export XPC methods and the save-panel flow
+  **compile**; they have not been run on a Mac.
+
+## 2026-12-25 — "Why is a site blocked?" sheet in the app
+
+### What changed
+
+- Gap found: `FocusLockService.blockedPageInfo(forHost:)` existed and was
+  tested, and MACOS_FEASIBILITY.md said it was "shown in the app", but no
+  app view used it and the key `blockedPageInfo` is not exposed over XPC.
+- Core (`Sources/FocusLockCore/Service.swift`): `BlockedPageInfo` is now
+  `Codable` (no behaviour change).
+- XPC protocol (`Platforms/macOS/Shared/FocusLockXPC.swift`): added read-only
+  `blockedPageInfo(host:reply:)`. It replies with JSON-encoded
+  `BlockedPageInfo` when the host is blocked in the active session, or with
+  nil data and no error when the host is allowed or no session is active.
+- Daemon (`Platforms/macOS/Daemon/DaemonService.swift`): refreshes the
+  session, calls `FocusLockService.blockedPageInfo(forHost:)` and replies.
+- App model (`Platforms/macOS/App/AppModel.swift`): `checkBlockedPage(host:completion:)`.
+- App UI (`Platforms/macOS/App/FocusLockApp.swift`): Dashboard shows a
+  **Why is a site blocked?…** button while a strict session is active. The
+  sheet asks for one host, shows the domain, message, profile, blocking rule,
+  remaining time and exception availability, and offers **Capture as
+  curiosity** and (only when allowed) **Grant temporary exception**. No
+  control here changes the session or the policy directly; the daemon
+  decides every action.
+- Core test: `testEditorPayloadsRoundTripWithDaemonDateStrategy` now also
+  round-trips `BlockedPageInfo` (90 tests total, unchanged count).
+- Docs: ARCHITECTURE.md §15/§16, MACOS_FEASIBILITY.md §5, TASKS.md.
+
+### Checks run
+
+- Linux (Swift 6.1): `swift test` — 90 tests, 0 failures.
+- `swiftc -parse` on FocusLockXPC, DaemonService, AppModel, FocusLockApp:
+  pass (parse only; not a type check).
+- macOS CI result for this change: recorded in the next entry.
+
+### Not verified / not done
+
+- Nothing new was run on a Mac.
+- Still open: a local block page (127.0.0.1) served for the system block page
+  (M3 item); system notifications for break reminders (in-window only, by
+  design); in-app updater (manual update design only); Endpoint Security
+  launch prevention; signed/notarized build; all hardware tests (no Mac, no
+  Apple Developer account).

@@ -71,7 +71,7 @@ public enum SessionRefreshResult: Equatable, Sendable {
     case completed(SessionRecord)
 }
 
-public struct BlockedPageInfo: Equatable, Sendable {
+public struct BlockedPageInfo: Codable, Equatable, Sendable {
     public var domain: String
     public var profileName: String
     public var ruleDescription: String

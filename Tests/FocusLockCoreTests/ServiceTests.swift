@@ -512,6 +512,17 @@ final class ServiceTests: XCTestCase {
             expiresAt: utc("2026-12-20T10:00:00Z")
         )
         XCTAssertEqual(try decoder.decode(TemporaryException.self, from: try encoder.encode(exception)), exception)
+
+        let blockedInfo = BlockedPageInfo(
+            domain: "news.example.org",
+            profileName: "Chemistry Study",
+            ruleDescription: "default deny",
+            remainingSeconds: 1234.5,
+            temporaryExceptionAllowed: true,
+            sessionID: UUID(),
+            message: "“news.example.org” is blocked by your Chemistry Study profile."
+        )
+        XCTAssertEqual(try decoder.decode(BlockedPageInfo.self, from: try encoder.encode(blockedInfo)), blockedInfo)
     }
 
     func testRestartGapThatConsumesSessionIsLoggedAsPossibleClockAnomaly() throws {

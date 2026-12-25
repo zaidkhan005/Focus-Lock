@@ -284,8 +284,8 @@ Mac (TASKS.md M3/M8).
 - Read/admin: `fetchStatus`, `fetchProfiles`, `fetchRecentLogs`,
   `fetchSchedule`, `fetchHolidays`, `fetchScheduleOverrides`,
   `fetchDependencySuggestions`, `fetchCuriosity`, `fetchStudyPlan`,
-  `exportLogs`, `exportCuriosity` (CSV or JSON of all local data; the app
-  asks for a save location and writes the file).
+  `blockedPageInfo`, `exportLogs`, `exportCuriosity` (CSV or JSON of all
+  local data; the app asks for a save location and writes the file).
 - Actions that cannot weaken a lock: `startSession`, `captureCuriosity`,
   `setCuriosityReviewed`, `deleteCuriosity`, `rejectDependency`, `refresh`.
 - User-authorized session action: `grantTemporaryException` (one exact host,
@@ -315,7 +315,12 @@ closed; the enforcement loop continues) unless the development variable
   reminder time, counts. During an active session whose profile allows
   temporary exceptions, a **Temporary exception…** sheet asks for one exact
   host; granted exceptions are listed with their end time. The daemon
-  decides and refuses when the profile does not allow exceptions.
+  decides and refuses when the profile does not allow exceptions. A
+  **Why is a site blocked?…** sheet looks up one host in the active session
+  (`blockedPageInfo` XPC → `FocusLockService.blockedPageInfo`): blocking
+  rule, profile, remaining time and the allowed next actions (capture as
+  curiosity, or grant an exact-host temporary exception when the frozen
+  profile allows it). It changes nothing by itself.
 - Profiles: profile cards + editor sheet (name, strictness, default duration,
   temporary exceptions, application allowlist, website rules, application
   rules, study environment, break policy). Saving sends the whole `Profile`

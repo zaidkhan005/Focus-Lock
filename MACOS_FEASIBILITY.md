@@ -124,8 +124,11 @@ managed Mac but are outside the core product promise.
   (Q4).
 - The detailed blocked page (domain, profile, rule, remaining time, temporary
   exception availability, curiosity capture) is implemented as
-  `FocusLockService.blockedPageInfo(forHost:)` and shown in the app. A local
-  page (127.0.0.1) for the system block page is planned in M3.
+  `FocusLockService.blockedPageInfo(forHost:)` and shown in the app in the
+  Dashboard **Why is a site blocked?…** sheet (via the daemon XPC
+  `blockedPageInfo`; compiled in macOS CI, not yet run on a Mac). The system
+  block page itself still cannot show a custom link; a local page
+  (127.0.0.1) for it is planned in M3.
 
 ## 6. Offline behaviour
 

@@ -351,6 +351,35 @@ final class AppModel: ObservableObject {
         }
     }
 
+    // MARK: - Blocked-page information
+
+    /// Asks the daemon why a host is blocked in the active strict session.
+    /// Calls back with the info, with nil when the host is allowed or no
+    /// session is active, or with an error text. Read-only.
+    func checkBlockedPage(host: String, completion: @escaping (BlockedPageInfo?, String?) -> Void) {
+        guard let proxy = proxy() else {
+            completion(nil, "The enforcement service is not reachable.")
+            return
+        }
+        proxy.blockedPageInfo(host: host) { [weak self] data, error in
+            DispatchQueue.main.async {
+                if let error = error {
+                    completion(nil, error)
+                    return
+                }
+                guard let data = data else {
+                    completion(nil, nil)
+                    return
+                }
+                guard let info = try? self?.decoder.decode(BlockedPageInfo.self, from: data) else {
+                    completion(nil, "The blocked-page information could not be read.")
+                    return
+                }
+                completion(info, nil)
+            }
+        }
+    }
+
     // MARK: - Local export
 
     /// Fetches a CSV or JSON export of all local logs from the daemon, asks

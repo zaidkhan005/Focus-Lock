@@ -248,6 +248,7 @@ struct HealthBadge: View {
 struct DashboardView: View {
     @EnvironmentObject private var model: AppModel
     @State private var showException = false
+    @State private var showBlockedCheck = false
 
     var body: some View {
         Group {
@@ -279,6 +280,14 @@ struct DashboardView: View {
                            let startedAt = status.sessionStartedAt,
                            let deadline = status.deadline {
                             BreakReminderBox(startedAt: startedAt, deadline: deadline, policy: policy)
+                        }
+                        HStack(alignment: .center, spacing: 10) {
+                            Button("Why is a site blocked?…") {
+                                showBlockedCheck = true
+                            }
+                            Text("See the blocking rule, the remaining time and your options for one host. Read-only.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
                         if status.allowTemporaryExceptions == true {
                             HStack(alignment: .center, spacing: 10) {
@@ -350,6 +359,10 @@ struct DashboardView: View {
                 },
                 onCancel: { showException = false }
             )
+        }
+        .sheet(isPresented: $showBlockedCheck) {
+            BlockedSiteSheet(onClose: { showBlockedCheck = false })
+                .environmentObject(model)
         }
     }
 
@@ -883,6 +896,85 @@ struct TemporaryExceptionSheet: View {
         }
         .padding(24)
         .frame(width: 520)
+    }
+}
+
+/// Read-only "why is this blocked?" lookup for one host during an active
+/// strict session. It shows the core's blocked-page information and offers
+/// only safe actions: capture the idea as curiosity, or grant an exact-host
+/// temporary exception when the frozen profile allows it.
+struct BlockedSiteSheet: View {
+    @EnvironmentObject private var model: AppModel
+    @State private var host = ""
+    @State private var info: BlockedPageInfo?
+    @State private var result: String?
+    let onClose: () -> Void
+
+    private var trimmedHost: String {
+        host.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Why is a site blocked?").font(.title2.bold())
+            Text("Enter one host name to see the rule that blocks it, the remaining time and the options your profile allows. This check changes nothing.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            HStack {
+                TextField("Host (for example example.com)", text: $host)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { check() }
+                Button("Check") { check() }
+                    .disabled(trimmedHost.isEmpty)
+            }
+            if let info = info {
+                Divider()
+                Text(info.domain).font(.headline)
+                Text(info.message).font(.callout)
+                Text("Profile: \(info.profileName) · Rule: \(info.ruleDescription) · Remaining: \(formatRemaining(info.remainingSeconds))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                HStack {
+                    Button("Capture as curiosity") {
+                        model.capture(text: "Look up \(info.domain)", tags: [], priority: .normal)
+                        result = "Idea saved locally. Return to your work."
+                    }
+                    if info.temporaryExceptionAllowed {
+                        Button("Grant temporary exception") {
+                            model.grantTemporaryException(host: info.domain)
+                            result = "Temporary exception request sent for “\(info.domain)”. See the Dashboard banner for the answer."
+                        }
+                    }
+                }
+                Text(info.temporaryExceptionAllowed ? "A temporary exception allows this exact host until the session deadline. It is logged." : "This profile does not allow temporary exceptions. Capture the idea and return to your work.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else if let result = result {
+                Text(result).font(.callout).foregroundStyle(.orange)
+            }
+            HStack {
+                Spacer()
+                Button("Close", action: onClose)
+            }
+        }
+        .padding(24)
+        .frame(width: 560)
+    }
+
+    private func check() {
+        let query = trimmedHost
+        guard !query.isEmpty else { return }
+        info = nil
+        result = nil
+        model.checkBlockedPage(host: query) { found, error in
+            if let error = error {
+                result = "The check failed: \(error)"
+            } else if let found = found {
+                info = found
+            } else {
+                result = "“\(query)” is not blocked by the current strict session, or no strict session is active."
+            }
+        }
     }
 }
 

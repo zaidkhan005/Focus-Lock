@@ -743,6 +743,23 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
         }
     }
 
+    func blockedPageInfo(host: String, reply: @escaping (Data?, String?) -> Void) {
+        queue.async { [weak self] in
+            guard let self = self else { reply(nil, "Daemon is shutting down."); return }
+            do {
+                _ = try self.service.refreshSession()
+                if let info = try self.service.blockedPageInfo(forHost: host) {
+                    reply(try self.encoder.encode(info), nil)
+                } else {
+                    // Allowed host, or no strict session is active.
+                    reply(nil, nil)
+                }
+            } catch {
+                reply(nil, error.localizedDescription)
+            }
+        }
+    }
+
     func exportLogs(format: String, reply: @escaping (Data?, String?) -> Void) {
         queue.async { [weak self] in
             guard let self = self else { reply(nil, "Daemon is shutting down."); return }
