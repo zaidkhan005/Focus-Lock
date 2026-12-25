@@ -271,7 +271,7 @@ struct SetupWizardView: View {
             }
             Divider()
             Text("Next steps").font(.headline)
-            bullet("Create a profile with the websites and applications you allow. Profiles can be managed from the command-line client until the profile editor is finished.")
+            bullet("Create a profile with the websites and applications you allow in Profiles, and add weekly sessions in Schedule. The command-line client can also manage the core.")
             bullet("Start a strict session from Sessions. Confirm the deadline before you start.")
             bullet("If a site is missing a required login or media domain, review the dependency suggestions after the session and approve only what you recognise.")
             Text("You can reopen this wizard at any time from the FOCUS LOCK menu.")
