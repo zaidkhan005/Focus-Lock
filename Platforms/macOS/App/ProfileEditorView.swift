@@ -17,6 +17,9 @@ struct ProfileEditorSheet: View {
     @State private var newBundleIdentifier = ""
     @State private var newAppName = ""
     @State private var newAppAction: ApplicationRuleAction = .allow
+    @State private var newStudyBundleID = ""
+    @State private var newStudyPath = ""
+    @State private var newStudyURL = ""
     @State private var formError: String?
 
     init(
@@ -48,6 +51,7 @@ struct ProfileEditorSheet: View {
                     basicsSection
                     websiteRulesSection
                     applicationSection
+                    studyEnvironmentSection
                     breakSection
                 }
                 .padding(20)
@@ -191,6 +195,154 @@ struct ProfileEditorSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+
+    // MARK: Study environment
+
+    @ViewBuilder
+    private var studyEnvironmentSection: some View {
+        GroupBox("Study environment (optional)") {
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle("Enable the study-environment launcher for this profile", isOn: studyEnvironmentBinding)
+                if draft.studyEnvironment != nil {
+                    studyEnvironmentFields
+                }
+                Text("The launcher opens only items the profile allows. Local files work offline; lecture URLs need internet. Missing or blocked items are listed and never opened.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder
+    private var studyEnvironmentFields: some View {
+        Group {
+            TextField("Environment name", text: Binding(
+                get: { draft.studyEnvironment?.name ?? "" },
+                set: { draft.studyEnvironment?.name = $0 }
+            ))
+            .textFieldStyle(.roundedBorder)
+            Text("Applications (bundle identifiers)").font(.caption.bold())
+            ForEach(draft.studyEnvironment?.applicationBundleIdentifiers ?? [], id: \.self) { bundleID in
+                HStack {
+                    Text(bundleID).font(.caption)
+                    Spacer()
+                    Button("Remove") { removeStudyApplication(bundleID) }.buttonStyle(.borderless)
+                }
+            }
+            HStack {
+                TextField("Bundle ID (com.apple.Preview)", text: $newStudyBundleID)
+                    .textFieldStyle(.roundedBorder)
+                Button("Add application") { addStudyApplication() }
+            }
+        }
+        Group {
+            Text("Local files").font(.caption.bold())
+            ForEach(draft.studyEnvironment?.localFilePaths ?? [], id: \.self) { path in
+                HStack {
+                    Text(path).font(.caption)
+                    Spacer()
+                    Button("Remove") { removeStudyPath(path) }.buttonStyle(.borderless)
+                }
+            }
+            HStack {
+                TextField("Local path (/Users/me/Documents/notes.pdf)", text: $newStudyPath)
+                    .textFieldStyle(.roundedBorder)
+                Button("Add file") { addStudyPath() }
+            }
+        }
+        Group {
+            Text("Lecture URLs").font(.caption.bold())
+            ForEach(draft.studyEnvironment?.lectureURLs ?? [], id: \.self) { url in
+                HStack {
+                    Text(url.absoluteString).font(.caption)
+                    Spacer()
+                    Button("Remove") { removeStudyURL(url) }.buttonStyle(.borderless)
+                }
+            }
+            HStack {
+                TextField("Lecture URL (https://lectures.example.com/week1)", text: $newStudyURL)
+                    .textFieldStyle(.roundedBorder)
+                Button("Add URL") { addStudyURL() }
+            }
+        }
+    }
+
+    private var studyEnvironmentBinding: Binding<Bool> {
+        Binding(
+            get: { draft.studyEnvironment != nil },
+            set: { enabled in
+                if enabled {
+                    ensureStudyEnvironment()
+                } else {
+                    draft.studyEnvironment = nil
+                }
+            }
+        )
+    }
+
+    private func ensureStudyEnvironment() {
+        if draft.studyEnvironment == nil {
+            draft.studyEnvironment = StudyEnvironment(name: "Study environment")
+        }
+    }
+
+    private func addStudyApplication() {
+        let bundle = newStudyBundleID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !bundle.isEmpty else {
+            formError = "Enter an application bundle identifier, for example com.apple.Preview."
+            return
+        }
+        ensureStudyEnvironment()
+        if draft.studyEnvironment?.applicationBundleIdentifiers.contains(bundle) != true {
+            draft.studyEnvironment?.applicationBundleIdentifiers.append(bundle)
+        }
+        newStudyBundleID = ""
+        formError = nil
+    }
+
+    private func removeStudyApplication(_ bundleID: String) {
+        draft.studyEnvironment?.applicationBundleIdentifiers.removeAll { $0 == bundleID }
+    }
+
+    private func addStudyPath() {
+        let path = newStudyPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !path.isEmpty else {
+            formError = "Enter the path of a local file or folder."
+            return
+        }
+        ensureStudyEnvironment()
+        if draft.studyEnvironment?.localFilePaths.contains(path) != true {
+            draft.studyEnvironment?.localFilePaths.append(path)
+        }
+        newStudyPath = ""
+        formError = nil
+    }
+
+    private func removeStudyPath(_ path: String) {
+        draft.studyEnvironment?.localFilePaths.removeAll { $0 == path }
+    }
+
+    private func addStudyURL() {
+        let trimmed = newStudyURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmed),
+              let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https",
+              let host = url.host, !host.isEmpty else {
+            formError = "Enter a lecture URL that starts with https:// and has a host name."
+            return
+        }
+        ensureStudyEnvironment()
+        if draft.studyEnvironment?.lectureURLs.contains(url) != true {
+            draft.studyEnvironment?.lectureURLs.append(url)
+        }
+        newStudyURL = ""
+        formError = nil
+    }
+
+    private func removeStudyURL(_ url: URL) {
+        draft.studyEnvironment?.lectureURLs.removeAll { $0 == url }
     }
 
     // MARK: Breaks

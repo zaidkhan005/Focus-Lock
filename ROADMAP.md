@@ -4,7 +4,7 @@ Status legend: Not started · In progress · Implemented (code exists, not
 verified) · Tested (automated test ran) · Verified (acceptance criteria
 passed on target hardware) · Blocked (needs hardware/credentials).
 
-Current date: 2026-12-24. See TASKS.md for the live task list.
+Current date: 2026-12-25. See TASKS.md for the live task list.
 
 ## Milestone 0 — Research and feasibility — **Done (documented)**
 
@@ -31,8 +31,9 @@ Acceptance criteria:
 
 ## Milestone 2 — Functional local application — **In progress**
 
-Core and CLI are tested. The native app compiles in the macOS CI job but has
-not been run on a Mac, and it is missing profile/schedule editors.
+Core and CLI are tested. The native app (with profile/rule/schedule editors,
+curiosity inbox, study-environment launcher, break reminders and a global
+hotkey) compiles in the macOS CI job but has not been run on a Mac.
 
 - [x] Local SQLite database with migrations, WAL, transactions, integrity check. (Tested)
 - [x] Profiles, website rules, application rules, domain groups. (Tested)
@@ -43,9 +44,9 @@ not been run on a Mac, and it is missing profile/schedule editors.
 - [x] Profile import/export. (Tested)
 - [x] Command-line client end to end. (Tested smoke)
 - [ ] SwiftUI app compiled and run on macOS. (Compiles in macOS CI; not yet run on a Mac)
-- [ ] Profile/rule/schedule editors in the UI. (Not started)
+- [x] Profile/rule/schedule editors in the UI. (Implemented; compiles in macOS CI, not run on a Mac; holidays/overrides stay CLI)
 - [x] First-run setup wizard source (permissions, limitations, health). (Implemented; compiles in macOS CI, not run on a Mac)
-- [ ] Global curiosity capture hotkey (outside the app window). (Not started)
+- [x] Global curiosity capture hotkey (outside the app window). (Implemented with Carbon hotkey; compiles in macOS CI, active only while the app runs, not run on a Mac)
 
 Acceptance: a user can create a profile, add allow rules, start a strict
 session, see it enforced and logged, and capture ideas on the target Mac.
@@ -81,11 +82,11 @@ health panel accurately reports what is enforced.
 - [x] Corrupt state fail-closed and mirror recovery. (Tested)
 - [x] Emergency recovery path with authorization object and logging. (Core tested)
 - [x] Root daemon + XPC source, admin authorization source. (Implemented; compiles in macOS CI, not run on a Mac)
-- [ ] XPC caller Team-ID restriction. (Not started)
-- [ ] Daemon install/uninstall scripts and LaunchDaemon verification. (Not started)
-- [ ] Maximum Lock setup wizard. (Not started)
+- [x] XPC caller Team-ID restriction. (Implemented with `setConnectionCodeSigningRequirement`; compiles in macOS CI, not run on a Mac)
+- [ ] Daemon install/uninstall scripts and LaunchDaemon verification. (Scripts written and syntax-checked; verification blocked on a Mac)
+- [ ] Maximum Lock setup wizard. (Source exists: wizard step + daemon account check; not run on a Mac)
 - [ ] Real-hardware threat tests (rows 1–26 of THREAT_MODEL.md that need a Mac). (Blocked)
-- [ ] Forward clock change while off: optional anomaly logging. (Not started)
+- [x] Forward clock change while off: anomaly logging. (Core: restart gap logged; possible forward-clock flag; tested)
 
 Acceptance: closing/force-quitting the UI, restarting, logging out, changing
 the clock backwards, and editing files as the daily user do not release a
@@ -109,27 +110,36 @@ not active.
 
 - [x] Study-environment plan (apps/files/URLs filtered by policy; offline
       check for files). (Tested)
-- [ ] Launcher in the app (open allowed apps, local files, lecture URLs). (Not started)
-- [ ] Curiosity inbox UI. (Partial source; compiles in macOS CI, not run on a Mac)
-- [ ] Offline materials workflow documented for users. (Not started)
+- [x] Launcher in the app (open allowed apps, local files, lecture URLs). (Implemented; compiles in macOS CI, not run on a Mac)
+- [x] Curiosity inbox UI. (Implemented; compiles in macOS CI, not run on a Mac)
+- [x] Offline materials workflow documented for users. (docs/OFFLINE_STUDY.md)
 
 Acceptance: starting a session opens only approved items; blocked items are
 listed and never opened; local materials open with Wi-Fi off.
 
-## Milestone 7 — Hardening — **Not started**
+## Milestone 7 — Hardening — **In progress**
 
-- Security testing on hardware; performance measurement on the MacBook Air M2
+- [x] Dependency/licence audit documented (docs/DEPENDENCY_AUDIT.md).
+- [x] Privacy review documented (docs/PRIVACY_REVIEW.md; runtime unverified).
+- [ ] Reproducible build investigation (docs/REPRODUCIBLE_BUILDS.md notes;
+      not verified reproducible).
+- [ ] Security testing on hardware; performance measurement on the MacBook Air M2
   8 GB (idle/active memory, CPU, battery, startup, enforcement latency,
-  log-write overhead, DB size, reboot recovery); recovery testing; dependency
-  audit; privacy review; installation and update validation; reproducible
-  build investigation.
+  log-write overhead, DB size, reboot recovery); recovery testing; installation
+  and update validation. (Blocked on a Mac)
 
 Targets to measure (not yet measured): daemon idle RSS < 40 MB, app idle RSS
 < 80 MB, no sustained CPU when idle, filter verdict latency in the low
 milliseconds, DB growth bounded by log rotation.
 
-## Milestone 8 — Public release — **Not started**
+## Milestone 8 — Public release — **In progress (documentation only)**
 
-Free signed and notarized macOS build, source, install/uninstall/troubleshooting
-guides, known limitations, release notes, update mechanism with integrity
-verification and explicit disclosure when an update changes enforcement.
+- [x] Install / uninstall / troubleshooting guides (docs/INSTALL.md,
+      docs/UNINSTALL.md, docs/TROUBLESHOOTING.md; written, not yet run on a Mac).
+- [x] Release notes and known limitations (docs/RELEASE_NOTES.md; 0.1.0
+      unreleased early alpha, source only).
+- [x] Update design with integrity verification (docs/UPDATES.md;
+      scripts/verify-release.sh written, not run on a Mac). No updater exists.
+- [ ] Free signed and notarized macOS build. (Blocked: needs an Apple
+      Developer account and a Mac; scripts/package-macos.sh is written and
+      syntax-checked only.)

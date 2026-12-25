@@ -1,6 +1,6 @@
 # FOCUS LOCK — Architecture
 
-Date: 2026-12-24. This describes the intended system and marks which parts are
+Date: 2026-12-25. This describes the intended system and marks which parts are
 built and verified.
 
 ## 1. Principles
@@ -24,10 +24,12 @@ built and verified.
 ```
 +---------------------------+
 |  FocusLockApp (SwiftUI)   |  unprivileged, standard-user context
-|  dashboard, sessions,     |
-|  logs, curiosity, diag    |
+|  dashboard, editors,      |
+|  sessions, inbox, diag    |
 +-------------+-------------+
-              | XPC (read status; start session; capture; admin recovery)
+              | XPC: status, start session, capture, study plan, admin recovery;
+              | editing (guarded in core). Caller must be com.focuslock.app,
+              | same Team ID (setConnectionCodeSigningRequirement).
               v
 +---------------------------+        +--------------------------------------+
 | FocusLockDaemon (root)    |------->| SQLite DB (root-owned, WAL, FULL sync)|
@@ -74,7 +76,8 @@ Targets in `Package.swift`:
   subdomains, IPv4/IPv6 exact), deterministic matching and ranking, default
   deny, application policy (deny by default when enforced).
 - **Models.swift** — `Profile`, `Strictness` (Standard Strict / Maximum Lock),
-  `DomainGroup`, `ApplicationRule`, `BreakPolicy`, `StudyEnvironment`,
+  `DomainGroup`, `ApplicationRule`, `BreakPolicy`, `BreakReminder` (pure
+  next-reminder arithmetic; never unlocks), `StudyEnvironment`,
   `PolicySnapshot`, `TemporaryException`.
 - **Scheduler.swift** — weekly rules in their own IANA time zones, DST gap and
   fold handling, holidays, temporary overrides, deterministic overlap
@@ -82,7 +85,8 @@ Targets in `Package.swift`:
 - **SessionEngine.swift** — `SessionRecord`, monotonic/checkpoint deadline
   arithmetic, restart rebase, invariant checks.
 - **Service.swift** — `FocusLockService` facade: profile/rule/schedule
-  mutations with strict-session guards, session start/refresh/complete,
+  mutations with strict-session guards (including `saveProfile` for the app
+  editor), session start/refresh/complete with restart clock-anomaly logs,
   emergency recovery, network and application decisions with logging,
   blocked-page info, temporary exceptions, dependency suggestions, curiosity,
   dependency approval, logs and exports, profile import/export, health derived
@@ -157,7 +161,8 @@ Detailed in ADR-0003. Summary:
   replace it. A window missed while the Mac was off is active when the daemon
   starts inside it.
 - `BreakPolicy` never releases restrictions; breaks only affect study prompts
-  and notifications (and are not implemented in the UI yet).
+  and notifications. The app shows the next reminder time in the Dashboard
+  for an active session (app-window only; nothing else is sent).
 
 ## 7. Rule semantics
 
@@ -213,6 +218,10 @@ snapshot (or profile), local files that exist, and lecture URLs whose host is
 allowed. Everything else is listed as skipped with a reason. Local files work
 offline; lecture URLs need internet and this is stated to the user.
 
+The daemon computes the plan (`fetchStudyPlan` XPC) and the app opens only its
+items with `NSWorkspace`, then shows what was opened and skipped. The plan is
+read-only; it cannot change policy or a session.
+
 ## 12. Extension activation and first-run wizard (App)
 
 `ExtensionActivationController` (in the signed app) owns the activation
@@ -262,5 +271,49 @@ as unavailable. The app's report is never used as proof of health.
   `active-policy.json`, `decision-log.jsonl`.
 - `/Library/Logs/FocusLock/daemon.log`.
 
-See docs/BUILDING_MACOS.md. Packaging, notarization and the activation wizard
-are not done yet (TASKS.md M3/M8).
+See docs/BUILDING_MACOS.md and docs/INSTALL.md. The activation wizard, the
+packaging script (`scripts/package-macos.sh`) and the daemon install/uninstall
+scripts exist and are syntax-checked/compiled in CI, but no signed or
+notarized build has been produced and none of the scripts has been run on a
+Mac (TASKS.md M3/M8).
+
+## 15. XPC interface and caller restriction
+
+`FocusLockDaemonProtocol` (`Platforms/macOS/Shared/FocusLockXPC.swift`):
+
+- Read/admin: `fetchStatus`, `fetchProfiles`, `fetchRecentLogs`,
+  `fetchSchedule`, `fetchCuriosity`, `fetchStudyPlan`.
+- Actions that cannot weaken a lock: `startSession`, `captureCuriosity`,
+  `setCuriosityReviewed`, `deleteCuriosity`, `refresh`.
+- Editing (guarded by `FocusLockService`; refused during a strict session):
+  `saveProfile`, `deleteProfile`, `saveScheduleRule`, `deleteScheduleRule`.
+- Emergency: `emergencyRecovery` (macOS administrator authorization inside
+  the daemon, mandatory reason, logged).
+- Deliberately absent: stop, pause, shorten, profile switch, policy snapshot
+  edit, log deletion, profile import, dependency approval.
+
+Caller restriction: the listener sets `setConnectionCodeSigningRequirement`
+to `anchor apple generic and identifier "com.focuslock.app" and certificate
+leaf[subject.OU] = "<daemon Team ID>"`. The Team ID is read from the daemon's
+own signature. Without a Team ID the daemon refuses XPC connections (fail
+closed; the enforcement loop continues) unless the development variable
+`FOCUSLOCK_XPC_ALLOW_ANY=1` is set, which the install script never adds.
+
+## 16. App client features
+
+- Dashboard: session state, remaining time, health components, break
+  reminder time, counts.
+- Profiles: profile cards + editor sheet (name, strictness, default duration,
+  temporary exceptions, application allowlist, website rules, application
+  rules, study environment, break policy). Saving sends the whole `Profile`
+  to the daemon.
+- Schedule: weekly rule form and saved-rule list with delete.
+- Sessions: start a strict session (confirm dialog), open the study
+  environment.
+- Curiosity Inbox: list, search, mark reviewed, delete. The capture bar and
+  the global ⌥⌘I Carbon hotkey (active while FOCUS LOCK runs) save ideas via
+  the daemon.
+- Logs and Diagnostics: recent log entries, emergency recovery sheet with a
+  mandatory reason.
+- None of these UI paths exists yet on a Mac runtime; they are compiled in
+  the macOS CI job only.

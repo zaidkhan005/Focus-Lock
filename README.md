@@ -26,10 +26,10 @@ tested on Linux with Swift 6.1:
   mirrored session state.
 - `focuslock-cli`: a local command-line client for the whole core. It runs on
   macOS and Linux.
-- 85 automated tests (`swift test`).
+- 89 automated tests (`swift test`).
 
 Written for macOS. The targets **compile in the macOS CI job** (macOS 15,
-GitHub Actions) and the 85 core tests also pass there, but **nothing has been
+GitHub Actions) and the 89 core tests also pass there, but **nothing has been
 run on a Mac yet** (this environment is a Linux VM with no macOS SDK and no
 Apple Developer signing credentials):
 
@@ -38,15 +38,17 @@ Apple Developer signing credentials):
 - `Platforms/macOS/Daemon`: root enforcement daemon with XPC service,
   schedule loop, application termination, heartbeat-based health checks and
   administrator-authorized emergency recovery.
-- `Platforms/macOS/App`: SwiftUI app (dashboard, sessions, logs, curiosity
-  capture, diagnostics) with the **extension activation flow** (system
-  extension request plus content filter and DNS proxy configuration) and the
+- `Platforms/macOS/App`: SwiftUI app (dashboard, profile/rule/schedule
+  editors, sessions, study-environment launcher, logs, curiosity inbox with
+  search/review/delete, a global ⌥⌘I capture hotkey, break reminders,
+  diagnostics) with the **extension activation flow** (system extension
+  request plus content filter and DNS proxy configuration) and the
   **first-run setup wizard**.
 
-Not built yet: profile editor UI, app packaging/notarization, and all macOS
-hardware tests. The macOS targets compile in CI, but extension activation,
-the daemon and the app UI have not been run on hardware. See
-[TASKS.md](TASKS.md) and [ROADMAP.md](ROADMAP.md).
+Not built yet: signed/notarized app packaging, and all macOS hardware tests.
+The macOS targets compile in CI, but extension activation, the daemon and the
+app UI have not been run on hardware. See [TASKS.md](TASKS.md),
+[ROADMAP.md](ROADMAP.md) and [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md).
 
 ## Quick start (core and CLI on any host)
 
@@ -88,6 +90,15 @@ Run `focuslock-cli` with no arguments for the full command list.
 | [TASKS.md](TASKS.md) | Current task status |
 | [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) | Dated development history |
 | [docs/BUILDING_MACOS.md](docs/BUILDING_MACOS.md) | How to build and package on macOS |
+| [docs/INSTALL.md](docs/INSTALL.md) | Install flow (not yet run on a Mac) |
+| [docs/UNINSTALL.md](docs/UNINSTALL.md) | Uninstall order and cleanup |
+| [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Common problems and checks |
+| [docs/OFFLINE_STUDY.md](docs/OFFLINE_STUDY.md) | Offline study workflow and study environment |
+| [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md) | Unreleased 0.1.0 notes and known limitations |
+| [docs/UPDATES.md](docs/UPDATES.md) | Update and integrity-verification design |
+| [docs/DEPENDENCY_AUDIT.md](docs/DEPENDENCY_AUDIT.md) | Dependency and licence audit |
+| [docs/PRIVACY_REVIEW.md](docs/PRIVACY_REVIEW.md) | Privacy review and data inventory |
+| [docs/REPRODUCIBLE_BUILDS.md](docs/REPRODUCIBLE_BUILDS.md) | Reproducible-build investigation notes |
 | [SECURITY.md](SECURITY.md) | Reporting vulnerabilities and security assumptions |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute |
 

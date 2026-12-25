@@ -221,3 +221,97 @@ and write heartbeats/decision records).
   open (need an Apple Developer account and a Mac).
 - Core tests ran on macOS with the debug SwiftPM build; release build and
   M2 Air performance are not measured.
+
+## 2026-12-25 — Remaining unblocked work: editors, hotkey, XPC restriction, scripts, guides
+
+### Environment
+
+- The Linux VM `/tmp` was wiped between runs; Swift 6.1 was reinstalled under
+  `/tmp/swift` from the official Ubuntu 24.04 release tarball, with
+  `/tmp/swift-libs/libncurses.so.6` symlinked to `libncursesw.so.6`.
+- No macOS host and no Apple Developer account. macOS compile feedback again
+  came from the GitHub Actions `core-macos` job.
+
+### Implemented (core, tested on Linux and macOS CI)
+
+- `FocusLockService.saveProfile(_:)`: create-or-update a complete `Profile`
+  (rules, break policy, study environment); rejected during a strict session.
+  Test: `testSaveProfileCreatesUpdatesAndIsLockedDuringSession`.
+- Restart clock-anomaly logging in `refreshSession`: the restart entry records
+  the offline wall-clock gap; a backwards wall-clock change across a restart
+  is flagged; a gap that consumes the remaining time is logged as a result
+  `.failure` with a possible forward-clock-change uncertainty (it is a flag
+  for review, not proof of tampering). Test:
+  `testRestartGapThatConsumesSessionIsLoggedAsPossibleClockAnomaly`.
+- `BreakReminder.nextReminder(startedAt:deadline:policy:now:)`: pure
+  next-reminder arithmetic; 2 tests in `SessionEngineTests`.
+- `StudyEnvironmentPlan` is now `Codable` (returned over XPC).
+
+### Implemented (macOS layer, compiles in CI, not run on a Mac)
+
+- XPC protocol and daemon: `saveProfile`, `deleteProfile`, `fetchSchedule`,
+  `saveScheduleRule`, `deleteScheduleRule`, `fetchCuriosity`,
+  `setCuriosityReviewed`, `deleteCuriosity`, `fetchStudyPlan`. Editing goes
+  through `FocusLockService` guards; no stop/pause/shorten/switch method was
+  added. Status payload carries `sessionStartedAt` and `breakPolicy`.
+- XPC caller restriction: `Daemon/main.swift` reads the daemon's own Team ID
+  from its code signature (`SecCodeCopySelf` -> `SecCodeCopyStaticCode` ->
+  `SecCodeCopySigningInformation`) and sets
+  `NSXPCListener.setConnectionCodeSigningRequirement` to
+  `anchor apple generic and identifier "com.focuslock.app" and certificate
+  leaf[subject.OU] = "<Team ID>"`. Without a Team ID the listener refuses
+  connections (fail closed; enforcement loop keeps running) unless
+  `FOCUSLOCK_XPC_ALLOW_ANY=1` is set for development. The install script
+  never adds that variable.
+- App: `ProfileEditorView.swift` (name, strictness, default minutes,
+  temporary exceptions, application allowlist, website rules with
+  exact/wildcard/IP, allow/block, priority; application rules; study
+  environment: applications, local files, lecture URLs; break policy),
+  `ScheduleEditorView.swift` (weekly rule form, saved rules with delete),
+  rewritten `ProfilesView` and `CuriosityView` (search, mark reviewed,
+  delete), `SessionsView` study launcher, `BreakReminderBox` on the Dashboard
+  (`TimelineView`), `GlobalHotkeyController.swift` (Carbon
+  `RegisterEventHotKey` ⌥⌘I with an AppKit capture panel; no Accessibility
+  permission; active while the app runs). `Package.swift` links Carbon for
+  the app.
+- Scripts (syntax-checked with `bash -n`, not run on a Mac):
+  `scripts/install-daemon.sh`, `scripts/uninstall-daemon.sh`,
+  `scripts/package-macos.sh`, `scripts/verify-release.sh` (all executable).
+- Docs: `docs/INSTALL.md`, `docs/UNINSTALL.md`, `docs/TROUBLESHOOTING.md`,
+  `docs/OFFLINE_STUDY.md`, `docs/RELEASE_NOTES.md`, `docs/UPDATES.md`,
+  `docs/DEPENDENCY_AUDIT.md`, `docs/PRIVACY_REVIEW.md`,
+  `docs/REPRODUCIBLE_BUILDS.md`.
+
+### Compile errors found and fixed (macOS CI)
+
+- Run 51781231242: `Daemon/main.swift:30`: `SecCodeCopySigningInformation`
+  takes a `SecStaticCode`, not a `SecCode`. Resolve with
+  `SecCodeCopyStaticCode` first (same as `SourceAppIdentifier` in the filter).
+- Run 51781437822: `GlobalHotkeyController.swift:35`: Carbon
+  `eventNotHandledErr` is imported as `Int`; the handler closure returns
+  `OSStatus`. Cast to `OSStatus(eventNotHandledErr)` / `OSStatus(noErr)`.
+
+### Checks run
+
+- Linux (Swift 6.1): `swift build`; `swift test` — **89 tests, 0 failures**
+  (ServiceTests 26, SessionEngineTests 11, plus the earlier suites). One test
+  written in this pass failed first (the anomaly check used the clamped
+  remaining time instead of the pre-restart checkpoint value) and was fixed.
+- `swiftc -parse` on all macOS Swift files: parse only.
+- `bash -n` on all scripts: pass.
+- GitHub Actions run 51781762393 (commit eaf7505): `core-linux` passed (build,
+  89 tests, CLI smoke); `core-macos` (`macos-15-intel`) passed: `swift build`
+  built CSQLite, FocusLockCore, FocusLockCLI, FocusLockXPC, FocusLockFilter,
+  FocusLockDNSProxy, FocusLockDaemon and FocusLockApp; `swift test` ran 89
+  tests on macOS with 0 failures.
+
+### Not verified / not done
+
+- Nothing new was run on a Mac: editors, hotkey panel, XPC caller check with
+  signed and unsigned builds, study launcher, break reminder box, scripts.
+- Still blocked: signing/notarization (Apple Developer account), all hardware
+  threat tests, performance measurements, Endpoint Security launch prevention
+  (Apple-granted entitlement).
+- Not implemented: in-app holiday/override editing (CLI/core only), system
+  notifications for break reminders, an update mechanism (design only), CI on
+  arm64 macOS runners (Intel runner used).

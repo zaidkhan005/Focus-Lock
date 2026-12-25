@@ -49,6 +49,9 @@ Changes that touch these need tests and a threat-model update:
 7. Missing policy state while a network extension is enabled fails closed.
 8. Enforcement health is derived only from recorded checks; missing checks
    report "service unavailable", never "fully enforced".
+9. XPC callers must be the FOCUS LOCK app (`com.focuslock.app`) signed by the
+   daemon's own Team ID. An unsigned daemon accepts no XPC connections (fail
+   closed) unless the development variable `FOCUSLOCK_XPC_ALLOW_ANY=1` is set.
 
 ## Supply-chain rules
 
@@ -59,7 +62,9 @@ Changes that touch these need tests and a threat-model update:
   behaviour or security assumptions must be called out in release notes.
 - Release builds must use the project's own Developer ID and notarization;
   integrity of downloaded builds is verified by macOS Gatekeeper and can be
-  checked with `codesign`/`spctl`.
+  checked with `codesign`/`spctl`, or with `scripts/verify-release.sh` (written,
+  not yet run on a Mac). The update design is in docs/UPDATES.md; there is no
+  auto-update.
 - Schema migrations must be additive and must never relax a strict session or
   the default-deny rule.
 
@@ -72,3 +77,11 @@ Changes that touch these need tests and a threat-model update:
 - No launch prevention without the Endpoint Security entitlement.
 - VPN/proxy bypass is not blocked.
 - macOS enforcement layer has not been tested on hardware yet (see TASKS.md).
+  The XPC caller code-signing check compiles in CI but its behaviour with
+  signed and unsigned builds is unverified.
+
+## Audits
+
+- Dependency and licence audit: docs/DEPENDENCY_AUDIT.md.
+- Privacy review: docs/PRIVACY_REVIEW.md.
+- Reproducible-build notes: docs/REPRODUCIBLE_BUILDS.md.

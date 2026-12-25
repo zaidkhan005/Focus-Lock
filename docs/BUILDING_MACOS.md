@@ -2,9 +2,15 @@
 
 Status: **manual, untested procedure.** The macOS targets compile in the
 GitHub Actions macOS CI job (`swift build`, macOS 15) and the core tests pass
-there (2026-12-25). The packaging, signing and runtime steps on this page
-have **not** been run on a Mac. Do not treat this page as verified
-instructions until DEVELOPMENT_LOG.md records a successful run on hardware.
+there (89 tests, 2026-12-25, run 51781762393). The packaging, signing and
+runtime steps on this page have **not** been run on a Mac. Do not treat this
+page as verified instructions until DEVELOPMENT_LOG.md records a successful
+run on hardware.
+
+`scripts/package-macos.sh` automates steps 2 and 3 (plus optional
+notarization) and `scripts/verify-release.sh` verifies a signed build. Both
+are syntax-checked with `bash -n` only. The daemon install/uninstall scripts
+are described in [INSTALL.md](INSTALL.md) and [UNINSTALL.md](UNINSTALL.md).
 
 Requirements:
 
@@ -82,6 +88,10 @@ codesign -s "Developer ID Application: NAME (TEAMID)" -f --timestamp -o runtime 
 Then notarize and staple according to Apple's current notarization workflow.
 
 ## 4. Install the daemon and files
+
+The intended route is `sudo scripts/install-daemon.sh` (see
+[INSTALL.md](INSTALL.md)), which signs-checks the daemon and runs the
+commands below. Manual equivalent:
 
 ```sh
 sudo mkdir -p "/Library/Application Support/FocusLock" "/Library/Logs/FocusLock"
