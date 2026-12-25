@@ -304,6 +304,10 @@ and write heartbeats/decision records).
   built CSQLite, FocusLockCore, FocusLockCLI, FocusLockXPC, FocusLockFilter,
   FocusLockDNSProxy, FocusLockDaemon and FocusLockApp; `swift test` ran 89
   tests on macOS with 0 failures.
+- GitHub Actions run 51782673923 (commit 3a6523b, includes the study
+  environment editor and wizard text): `core-linux` and `core-macos` both
+  passed; all macOS targets built and the 89 core tests passed on macOS.
+  `swiftc -parse` on the edited `ProfileEditorView.swift`: pass.
 
 ### Not verified / not done
 

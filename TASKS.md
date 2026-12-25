@@ -30,7 +30,7 @@ No local macOS host, no Apple Developer account.
 | --- | --- | --- |
 | SwiftPM package (`FocusLockCore`, `FocusLockCLI`, vendored `CSQLite`) | Tested | Builds clean on Linux with Swift 6.1 |
 | Documentation set | Implemented | README, CONTRIBUTING, AGENTS, PROJECT_BIBLE, ROADMAP, TASKS, DEVELOPMENT_LOG, SECURITY, docs |
-| CI workflow | Implemented | `.github/workflows/ci.yml`: Linux job (build, tests, CLI smoke) and macOS job (`swift build` for all targets, core tests). Last green run: 2026-12-25, run 51781762393 (89 tests on Linux and macOS, all macOS targets built) |
+| CI workflow | Implemented | `.github/workflows/ci.yml`: Linux job (build, tests, CLI smoke) and macOS job (`swift build` for all targets, core tests). Last green run: 2026-12-25, run 51782673923 on commit 3a6523b (89 tests on Linux and macOS, all macOS targets built) |
 | Test runner script | Implemented | `scripts/run-tests.sh` (not executable-bit verified in git) |
 
 ## Milestone 2 — Functional local application
@@ -67,7 +67,7 @@ No local macOS host, no Apple Developer account.
 | Extension activation (`OSSystemExtensionRequest` + `NEFilterManager`/`NEDNSProxyManager` save) | Implemented (compiled on macOS CI) | App/ExtensionActivationController.swift: activate both extensions, wait for approval, enable both configurations, check state, deactivate. Not run on a Mac |
 | Extension heartbeats + daemon heartbeat health checks | Tested (core helpers) / Implemented (providers + daemon) | `HeartbeatWriter`, `LocalFileLog` tested (9 ExtensionSupportTests); providers write heartbeats; daemon checks age + live pid |
 | Decision-log rotation without losing records | Tested (helpers) / Implemented (daemon) | Append with `O_APPEND` per record; daemon renames the live file before reading |
-| First compile of macOS platform targets | Tested (CI build) | Passed 2026-12-25 (run 51720756539, commit e568d14; latest green run 51781762393, commit eaf7505): `swift build` built all targets (FocusLockCore, CSQLite, FocusLockCLI, FocusLockXPC, FocusLockFilter, FocusLockDNSProxy, FocusLockDaemon, FocusLockApp) on the macOS 15 Intel CI runner; `swift test` ran 89 core tests with 0 failures there. Compile errors that were found and fixed are in DEVELOPMENT_LOG.md |
+| First compile of macOS platform targets | Tested (CI build) | Passed 2026-12-25 (run 51720756539, commit e568d14; latest green run 51782673923, commit 3a6523b): `swift build` built all targets (FocusLockCore, CSQLite, FocusLockCLI, FocusLockXPC, FocusLockFilter, FocusLockDNSProxy, FocusLockDaemon, FocusLockApp) on the macOS 15 Intel CI runner; `swift test` ran 89 core tests with 0 failures there. Compile errors that were found and fixed are in DEVELOPMENT_LOG.md |
 | Entitlements/Info.plist/daemon plist templates | Implemented | Platforms/macOS/Config; Team IDs must be replaced |
 | macOS packaging + notarization | In progress | `scripts/package-macos.sh` (build, assemble app + extensions, sign inside out, optional notarize) and `scripts/verify-release.sh` written and syntax-checked with `bash -n`; **not run on a Mac**. Manual steps in docs/BUILDING_MACOS.md |
 | macOS hardware tests (per browser, QUIC, DoH/DoT, redirects, CDN, video, IPv6, VPN, proxy, direct IP) | Blocked | No macOS host |
