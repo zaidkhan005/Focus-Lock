@@ -167,7 +167,6 @@ final class ExtensionActivationController: NSObject, ObservableObject, OSSystemE
             if manager.providerConfiguration == nil {
                 let configuration = NEFilterProviderConfiguration()
                 configuration.filterSockets = true
-                configuration.filterBrowsers = true
                 configuration.filterPackets = false
                 configuration.vendorConfiguration = ["mode": "allowlist"]
                 manager.providerConfiguration = configuration
@@ -192,8 +191,8 @@ final class ExtensionActivationController: NSObject, ObservableObject, OSSystemE
                 completion(.failure(error))
                 return
             }
-            if manager.providerConfiguration == nil {
-                manager.providerConfiguration = NEDNSProxyProviderProtocol()
+            if manager.providerProtocol == nil {
+                manager.providerProtocol = NEDNSProxyProviderProtocol()
             }
             manager.localizedDescription = "FOCUS LOCK"
             manager.isEnabled = true
