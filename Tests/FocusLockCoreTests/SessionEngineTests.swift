@@ -128,4 +128,47 @@ final class SessionEngineTests: XCTestCase {
         XCTAssertEqual(info.remaining, 0)
         XCTAssertEqual(info.timeSource, .ended)
     }
+
+    // MARK: Break reminders
+
+    func testBreakReminderIsNilWhenPolicyIsNoneOrInvalid() {
+        let start = utc("2026-01-05T09:00:00Z")
+        let deadline = start.addingTimeInterval(3600)
+        let now = start.addingTimeInterval(600)
+        XCTAssertNil(BreakReminder.nextReminder(startedAt: start, deadline: deadline, policy: .none, now: now))
+        let zero = BreakPolicy(mode: .reminderEvery, intervalMinutes: 0, lengthMinutes: 5)
+        XCTAssertNil(BreakReminder.nextReminder(startedAt: start, deadline: deadline, policy: zero, now: now))
+        let noInterval = BreakPolicy(mode: .reminderEvery, intervalMinutes: nil, lengthMinutes: 5)
+        XCTAssertNil(BreakReminder.nextReminder(startedAt: start, deadline: deadline, policy: noInterval, now: now))
+    }
+
+    func testBreakReminderFindsNextIntervalAndStopsAtDeadline() {
+        let start = utc("2026-01-05T09:00:00Z")
+        let deadline = start.addingTimeInterval(3600)
+        let policy = BreakPolicy(mode: .reminderEvery, intervalMinutes: 25, lengthMinutes: 5)
+        // 10 minutes in: next reminder at 09:25.
+        XCTAssertEqual(
+            BreakReminder.nextReminder(startedAt: start, deadline: deadline, policy: policy, now: start.addingTimeInterval(600)),
+            start.addingTimeInterval(1500)
+        )
+        // Exactly at a reminder boundary: the following reminder is returned.
+        XCTAssertEqual(
+            BreakReminder.nextReminder(startedAt: start, deadline: deadline, policy: policy, now: start.addingTimeInterval(1500)),
+            start.addingTimeInterval(3000)
+        )
+        // 30 minutes in: the 09:50 reminder is inside the session.
+        XCTAssertEqual(
+            BreakReminder.nextReminder(startedAt: start, deadline: deadline, policy: policy, now: start.addingTimeInterval(1800)),
+            start.addingTimeInterval(3000)
+        )
+        // 50 minutes in: the next reminder (10:15) would be after the deadline (10:00).
+        XCTAssertNil(BreakReminder.nextReminder(startedAt: start, deadline: deadline, policy: policy, now: start.addingTimeInterval(3000)))
+        // The session has ended.
+        XCTAssertNil(BreakReminder.nextReminder(startedAt: start, deadline: deadline, policy: policy, now: deadline.addingTimeInterval(1)))
+        // A wall clock moved back before the start does not loop or crash.
+        XCTAssertEqual(
+            BreakReminder.nextReminder(startedAt: start, deadline: deadline, policy: policy, now: start.addingTimeInterval(-600)),
+            start.addingTimeInterval(1500)
+        )
+    }
 }

@@ -50,6 +50,28 @@ public struct BreakPolicy: Codable, Equatable, Sendable {
     public static let none = BreakPolicy()
 }
 
+/// Pure break-reminder arithmetic. A reminder is only a prompt to rest; it
+/// never releases the strict session, the deadline or any allowlist.
+public enum BreakReminder {
+    /// Returns the next reminder time for an active session, or nil when the
+    /// policy has no reminder, the session has ended, or the next reminder
+    /// would fall after the deadline.
+    public static func nextReminder(startedAt: Date, deadline: Date, policy: BreakPolicy, now: Date) -> Date? {
+        guard policy.mode == .reminderEvery,
+              let intervalMinutes = policy.intervalMinutes,
+              intervalMinutes > 0,
+              deadline > startedAt,
+              now < deadline else {
+            return nil
+        }
+        let interval = TimeInterval(intervalMinutes) * 60
+        let elapsed = max(0, now.timeIntervalSince(startedAt))
+        let step = (elapsed / interval).rounded(.down) + 1
+        let candidate = startedAt.addingTimeInterval(step * interval)
+        return candidate <= deadline ? candidate : nil
+    }
+}
+
 // MARK: - Application rules
 
 public enum ApplicationRuleAction: String, Codable, Sendable {

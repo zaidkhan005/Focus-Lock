@@ -400,6 +400,81 @@ final class ServiceTests: XCTestCase {
 
     // MARK: Recovery, restart and corruption
 
+    func testSaveProfileCreatesUpdatesAndIsLockedDuringSession() throws {
+        let (service, _, _) = try makeService()
+        let rule = try DomainRule(rawPattern: "lectures.example.com", action: .allow)
+        let appRule = ApplicationRule(bundleIdentifier: "com.apple.Safari", action: .allow)
+        var draft = Profile(
+            name: "  Physics  ",
+            strictness: .maximumLock,
+            websiteRules: [rule],
+            enforceApplicationAllowlist: true,
+            applicationRules: [appRule],
+            breakPolicy: BreakPolicy(mode: .reminderEvery, intervalMinutes: 25, lengthMinutes: 5),
+            defaultSessionMinutes: 90,
+            allowTemporaryExceptions: true
+        )
+        let created = try service.saveProfile(draft)
+        XCTAssertEqual(created.name, "Physics", "name is trimmed")
+        XCTAssertEqual(created.id, draft.id)
+        XCTAssertEqual(created.strictness, .maximumLock)
+        XCTAssertEqual(created.websiteRules.count, 1)
+        XCTAssertEqual(created.applicationRules.count, 1)
+        XCTAssertEqual(created.breakPolicy.intervalMinutes, 25)
+        XCTAssertEqual(created.defaultSessionMinutes, 90)
+        XCTAssertEqual(try service.profiles().count, 1)
+
+        // Saving the same id updates the profile.
+        draft.name = "Physics 2"
+        draft.websiteRules = []
+        let updated = try service.saveProfile(draft)
+        XCTAssertEqual(updated.name, "Physics 2")
+        XCTAssertTrue(try XCTUnwrap(try service.profile(id: draft.id)).websiteRules.isEmpty)
+        XCTAssertEqual(try service.profiles().count, 1)
+
+        // An empty name is rejected.
+        var empty = draft
+        empty.id = UUID()
+        empty.name = "   "
+        XCTAssertThrowsError(try service.saveProfile(empty)) { error in
+            XCTAssertEqual(error as? FocusLockError, .profileNameEmpty)
+        }
+
+        // A new profile cannot be created and an existing one cannot be
+        // edited while a strict session is active.
+        _ = try service.startSession(profileID: draft.id, duration: 3600)
+        XCTAssertThrowsError(try service.saveProfile(empty))
+        XCTAssertThrowsError(try service.saveProfile(draft)) { error in
+            guard case FocusLockError.strictSessionActive = error else {
+                XCTFail("expected strictSessionActive, got \(error)")
+                return
+            }
+        }
+    }
+
+    func testRestartGapThatConsumesSessionIsLoggedAsPossibleClockAnomaly() throws {
+        let (service, clock, _) = try makeService()
+        let profile = try makeProfile(service)
+        _ = try service.startSession(profileID: profile.id, duration: 3600)
+        clock.advance(seconds: 600)
+        guard case .active = try service.refreshSession() else { XCTFail("should be active"); return }
+
+        // Normal restart with a short offline gap: restart entry only, no anomaly.
+        clock.restart(offline: 300, newBoot: "boot-2")
+        guard case .active = try service.refreshSession() else { XCTFail("should resume"); return }
+        XCTAssertFalse(try service.logs(filter: LogFilter(category: .system)).contains { $0.failureOrUncertainty?.contains("forward clock change") ?? false })
+        XCTAssertTrue(try service.logs(filter: LogFilter(category: .system)).contains { $0.detail?.contains("300") ?? false })
+
+        // A gap that is larger than the remaining time completes the session
+        // and is flagged for review (a forward clock change while off cannot
+        // be detected locally).
+        clock.restart(offline: 5000, newBoot: "boot-3")
+        guard case .completed = try service.refreshSession() else { XCTFail("should complete"); return }
+        XCTAssertTrue(try service.logs(filter: LogFilter(category: .system)).contains {
+            $0.result == .failure && ($0.failureOrUncertainty?.contains("Possible forward clock change while off") ?? false)
+        })
+    }
+
     func testEmergencyRecoveryEndsSessionAndIsLogged() throws {
         let (service, _, _) = try makeService()
         let profile = try makeProfile(service)

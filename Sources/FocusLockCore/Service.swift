@@ -81,7 +81,7 @@ public struct BlockedPageInfo: Equatable, Sendable {
     public var message: String
 }
 
-public struct StudyEnvironmentPlan: Equatable, Sendable {
+public struct StudyEnvironmentPlan: Codable, Equatable, Sendable {
     public var name: String
     public var applicationsToOpen: [String]
     public var filesToOpen: [String]
@@ -226,6 +226,26 @@ public final class FocusLockService {
         updated.updatedAt = now()
         try store.saveProfile(updated)
         return updated
+    }
+
+    /// Creates or replaces a profile from a complete `Profile` value. Used by
+    /// the app's profile editor so rules, break policy and study environment
+    /// are saved together. Rejected during an active strict session: the
+    /// running session keeps its frozen snapshot in any case.
+    @discardableResult
+    public func saveProfile(_ profile: Profile) throws -> Profile {
+        try guardNoActiveStrictSession()
+        let trimmed = profile.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw FocusLockError.profileNameEmpty }
+        if try store.profile(id: profile.id) != nil {
+            return try updateProfile(profile)
+        }
+        var created = profile
+        created.name = trimmed
+        created.createdAt = now()
+        created.updatedAt = now()
+        try store.saveProfile(created)
+        return created
     }
 
     public func deleteProfile(id: UUID) throws {
@@ -441,6 +461,10 @@ public final class FocusLockService {
     /// its deadline. Rebases after a restart. Returns what happened.
     public func refreshSession() throws -> SessionRefreshResult {
         guard var record = try loadActiveRecord() else { return .none }
+        // Values from before the reboot rebase, used for restart anomaly logs.
+        let preRebase = SessionClock.remaining(for: record, clock: clock)
+        let remainingBeforeRestart = record.remainingAtCheckpoint
+        let offlineWallDelta = clock.wallNow().timeIntervalSince(record.checkpointWall)
         let bootChanged = SessionClock.rebaseAfterReboot(&record, clock: clock)
         if bootChanged {
             _ = log(
@@ -451,8 +475,38 @@ public final class FocusLockService {
                 reason: "Session restored after restart. Remaining time is based on the last checkpoint; a backwards wall-clock change cannot shorten it.",
                 profileID: record.profileID,
                 profileName: record.profileName,
-                sessionID: record.id
+                sessionID: record.id,
+                detail: "Offline wall-clock gap since the last checkpoint: \(Int(offlineWallDelta)) second(s)."
             )
+            if preRebase.wallClockMovedBackward {
+                _ = log(
+                    .system,
+                    destination: "session-state",
+                    result: .info,
+                    mechanism: "session-engine",
+                    reason: "Wall clock moved backwards across the restart. Remaining time was not shortened.",
+                    profileID: record.profileID,
+                    profileName: record.profileName,
+                    sessionID: record.id,
+                    failureOrUncertainty: "Clock anomaly: the wall clock is earlier than the last checkpoint. This is logged for review."
+                )
+            } else if remainingBeforeRestart > 0, offlineWallDelta >= remainingBeforeRestart {
+                // The gap since the last checkpoint used up the session. A
+                // normal shutdown does this too, so this is a flag, not proof
+                // of tampering. A forward clock change while off cannot be
+                // detected locally (documented Standard Strict limitation).
+                _ = log(
+                    .system,
+                    destination: "session-state",
+                    result: .failure,
+                    mechanism: "session-engine",
+                    reason: "The session deadline was reached while the Mac was off or restarting. Remaining time at the last checkpoint was \(Int(remainingBeforeRestart)) second(s) and the offline wall-clock gap was \(Int(offlineWallDelta)) second(s).",
+                    profileID: record.profileID,
+                    profileName: record.profileName,
+                    sessionID: record.id,
+                    failureOrUncertainty: "Possible forward clock change while off; it cannot be detected locally. This is logged for review."
+                )
+            }
         }
         let info = SessionClock.remaining(for: record, clock: clock)
         if info.remaining <= 0 {
