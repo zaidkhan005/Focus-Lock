@@ -404,7 +404,9 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
             blockedAttempts: blocked,
             sessionStateCorrupt: corrupt,
             sessionStartedAt: session?.record.startedAtWall,
-            breakPolicy: session?.record.policy.breakPolicy
+            breakPolicy: session?.record.policy.breakPolicy,
+            allowTemporaryExceptions: session?.record.policy.allowTemporaryExceptions,
+            temporaryExceptions: session?.record.temporaryExceptions ?? []
         )
     }
 
@@ -496,6 +498,22 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
                 reply(nil)
             } catch {
                 reply(error.localizedDescription)
+            }
+        }
+    }
+
+    func grantTemporaryException(host: String, reply: @escaping (Data?, String?) -> Void) {
+        queue.async { [weak self] in
+            guard let self = self else { reply(nil, "Daemon is shutting down."); return }
+            do {
+                let exception = try self.service.grantTemporaryException(host: host)
+                // Rewrite the policy file right away so the extensions see the
+                // exact-host exception without waiting for the next tick.
+                self.writePolicyFile()
+                reply(try self.encoder.encode(exception), nil)
+                daemonLog("temporary exception granted for \(exception.host)")
+            } catch {
+                reply(nil, error.localizedDescription)
             }
         }
     }

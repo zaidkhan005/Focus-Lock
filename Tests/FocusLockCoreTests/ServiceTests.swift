@@ -505,6 +505,13 @@ final class ServiceTests: XCTestCase {
         let decodedSuggestion = try decoder.decode(DependencySuggestion.self, from: try encoder.encode(suggestion))
         XCTAssertEqual(decodedSuggestion, suggestion)
         XCTAssertEqual(decodedSuggestion.status, .pending)
+
+        let exception = TemporaryException(
+            host: "example.com",
+            grantedAt: utc("2026-12-20T09:00:00Z"),
+            expiresAt: utc("2026-12-20T10:00:00Z")
+        )
+        XCTAssertEqual(try decoder.decode(TemporaryException.self, from: try encoder.encode(exception)), exception)
     }
 
     func testRestartGapThatConsumesSessionIsLoggedAsPossibleClockAnomaly() throws {

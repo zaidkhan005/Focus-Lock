@@ -148,6 +148,27 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Grants a temporary exception for one exact host during the active
+    /// strict session. The daemon decides: it refuses the request when the
+    /// frozen profile does not allow exceptions, when the host is not a valid
+    /// exact host, or when no session is active.
+    func grantTemporaryException(host: String) {
+        guard let proxy = proxy() else { return }
+        proxy.grantTemporaryException(host: host) { [weak self] data, error in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                if let error = error {
+                    self.message = "Temporary exception was not granted: \(error)"
+                } else if let data = data, let exception = try? self.decoder.decode(TemporaryException.self, from: data) {
+                    self.message = "Temporary exception granted for “\(exception.host)”. It ends at \(exception.expiresAt.formatted(date: .omitted, time: .shortened)) or at the session deadline, whichever is first. It is logged."
+                } else {
+                    self.message = "Temporary exception request finished, but the answer could not be read."
+                }
+                self.refresh()
+            }
+        }
+    }
+
     // MARK: - Profile and rule editing
 
     /// Creates or updates a profile. The daemon refuses the change during a

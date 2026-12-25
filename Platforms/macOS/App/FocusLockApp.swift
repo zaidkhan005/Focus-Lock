@@ -247,9 +247,11 @@ struct HealthBadge: View {
 
 struct DashboardView: View {
     @EnvironmentObject private var model: AppModel
+    @State private var showException = false
 
     var body: some View {
-        if let status = model.status {
+        Group {
+            if let status = model.status {
             if status.sessionStateCorrupt {
                 Banner(text: "Saved strict-session state is damaged. FOCUS LOCK fails closed. Administrator emergency recovery is required from Diagnostics.", style: .warning)
             }
@@ -277,6 +279,25 @@ struct DashboardView: View {
                            let startedAt = status.sessionStartedAt,
                            let deadline = status.deadline {
                             BreakReminderBox(startedAt: startedAt, deadline: deadline, policy: policy)
+                        }
+                        if status.allowTemporaryExceptions == true {
+                            HStack(alignment: .center, spacing: 10) {
+                                Button("Temporary exception…") {
+                                    showException = true
+                                }
+                                Text("Allow one exact host until the session deadline. It is logged and never outlives the session.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        if !status.temporaryExceptions.isEmpty {
+                            Divider()
+                            Text("Temporary exceptions in this session").font(.caption.bold())
+                            ForEach(status.temporaryExceptions, id: \.host) { exception in
+                                Text("• \(exception.host) — ends \(exception.expiresAt.formatted(date: .omitted, time: .shortened)) or at the session deadline")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     } else {
                         Label("No active strict session", systemImage: "lock.open")
@@ -317,8 +338,18 @@ struct DashboardView: View {
                 statCard("Pending dependency suggestions", "\(status.pendingDependencies)")
                 statCard("Curiosity inbox", "\(status.curiosityCount)")
             }
-        } else {
-            ProgressView("Waiting for the enforcement service…")
+            } else {
+                ProgressView("Waiting for the enforcement service…")
+            }
+        }
+        .sheet(isPresented: $showException) {
+            TemporaryExceptionSheet(
+                onGrant: { host in
+                    model.grantTemporaryException(host: host)
+                    showException = false
+                },
+                onCancel: { showException = false }
+            )
         }
     }
 
@@ -797,6 +828,44 @@ struct RecoverySheet: View {
         }
         .padding(24)
         .frame(width: 480)
+    }
+}
+
+/// Sheet for granting one exact-host temporary exception during an active
+/// strict session. The daemon checks the frozen profile policy and the host
+/// format, writes the policy file, and logs the grant. There is no control
+/// here that changes the deadline or ends the session.
+struct TemporaryExceptionSheet: View {
+    @State private var host = ""
+    let onGrant: (String) -> Void
+    let onCancel: () -> Void
+
+    private var trimmedHost: String {
+        host.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Temporary exception").font(.title2.bold())
+            Text("A temporary exception allows one exact host name for the rest of this strict session. It ends at the session deadline at the latest, cannot contain a wildcard, and is saved in the local log. Use it only for a site your profile allows you to open for study.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            TextField("Exact host (for example example.com)", text: $host)
+                .textFieldStyle(.roundedBorder)
+            Text("The rest of the profile stays locked. The deadline does not change.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button("Cancel", action: onCancel)
+                Button("Grant exception") {
+                    onGrant(trimmedHost)
+                }
+                .disabled(trimmedHost.isEmpty)
+            }
+        }
+        .padding(24)
+        .frame(width: 520)
     }
 }
 

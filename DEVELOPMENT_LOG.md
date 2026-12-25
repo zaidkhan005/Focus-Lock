@@ -392,3 +392,50 @@ and write heartbeats/decision records).
 - This confirms the new XPC protocol methods, the daemon implementations and
   the SwiftUI holiday/override and dependency views **compile**. They have
   still not been run on a Mac.
+
+## 2026-12-25 — Temporary exception control in the app
+
+### What changed
+
+- Gap found: the core implements `grantTemporaryException` and
+  `blockedPageInfo`, and the profile editor has an "Allow temporary
+  exceptions during a strict session" toggle, but no app path could grant
+  one (the CLI has no command either). The feature was unreachable.
+- XPC protocol (`Platforms/macOS/Shared/FocusLockXPC.swift`): added
+  `grantTemporaryException(host:reply:)`; `DaemonStatusPayload` now carries
+  `allowTemporaryExceptions` (frozen snapshot) and `temporaryExceptions`
+  (granted exact hosts with start and end time).
+- Daemon (`Platforms/macOS/Daemon/DaemonService.swift`): `grantTemporaryException`
+  calls `FocusLockService.grantTemporaryException` (refused unless the frozen
+  profile allows exceptions; exact host only; expiry capped at the session
+  deadline; logged), rewrites the policy file immediately so the extensions
+  see the exception, and replies with the JSON-encoded `TemporaryException`.
+  `buildStatusPayload` fills the two new fields.
+- App model (`Platforms/macOS/App/AppModel.swift`): `grantTemporaryException(host:)`
+  posts the result (host, end time) or the daemon's error as the banner
+  message and refreshes.
+- App UI (`Platforms/macOS/App/FocusLockApp.swift`): Dashboard shows a
+  **Temporary exception…** button only while a session is active and the
+  frozen profile allows exceptions; the sheet asks for one exact host and
+  states that the deadline does not change. Granted exceptions are listed
+  with their end time. No stop, pause, shorten or deadline control was added.
+- Core test: `testEditorPayloadsRoundTripWithDaemonDateStrategy` now also
+  round-trips `TemporaryException`.
+- Docs: ARCHITECTURE.md §15/§16, TASKS.md.
+
+### Checks run
+
+- Linux (Swift 6.1): `swift test` — pass (90 tests, 0 failures).
+- `swiftc -parse` on the edited macOS files (FocusLockXPC, DaemonService,
+  AppModel, ScheduleEditorView, FocusLockApp, SetupWizardView): pass (parse
+  only; not a type check).
+- macOS CI result for this change: recorded in the next entry.
+
+### Not verified / not done
+
+- Nothing new was run on a Mac.
+- Note: temporary exceptions are honoured by the core evaluator and the
+  policy file, but whether the content filter/DNS proxy see the rewritten
+  policy before a browser retry is a runtime behaviour that needs a Mac.
+- The detailed blocked page (`blockedPageInfo`) and a local 127.0.0.1 block
+  page are still not shown in the app or served by an extension (M3 item).

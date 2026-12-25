@@ -286,6 +286,11 @@ Mac (TASKS.md M3/M8).
   `fetchDependencySuggestions`, `fetchCuriosity`, `fetchStudyPlan`.
 - Actions that cannot weaken a lock: `startSession`, `captureCuriosity`,
   `setCuriosityReviewed`, `deleteCuriosity`, `rejectDependency`, `refresh`.
+- User-authorized session action: `grantTemporaryException` (one exact host,
+  only when the frozen profile sets `allowTemporaryExceptions`, ends at the
+  session deadline at the latest, always logged, daemon rewrites the policy
+  file immediately). The status payload carries `allowTemporaryExceptions`
+  and the granted `temporaryExceptions` so the app can show them.
 - Editing (guarded by `FocusLockService`; refused during a strict session):
   `saveProfile`, `deleteProfile`, `saveScheduleRule`, `deleteScheduleRule`,
   `saveHoliday`, `deleteHoliday`, `saveScheduleOverride`,
@@ -305,7 +310,10 @@ closed; the enforcement loop continues) unless the development variable
 ## 16. App client features
 
 - Dashboard: session state, remaining time, health components, break
-  reminder time, counts.
+  reminder time, counts. During an active session whose profile allows
+  temporary exceptions, a **Temporary exception…** sheet asks for one exact
+  host; granted exceptions are listed with their end time. The daemon
+  decides and refuses when the profile does not allow exceptions.
 - Profiles: profile cards + editor sheet (name, strictness, default duration,
   temporary exceptions, application allowlist, website rules, application
   rules, study environment, break policy). Saving sends the whole `Profile`

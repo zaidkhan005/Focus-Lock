@@ -50,6 +50,10 @@ public struct DaemonStatusPayload: Codable, Equatable, Sendable {
     public var sessionStartedAt: Date?
     /// Break policy of the frozen session snapshot. A break never unlocks.
     public var breakPolicy: BreakPolicy?
+    /// Whether the frozen session snapshot allows temporary exceptions.
+    public var allowTemporaryExceptions: Bool?
+    /// Temporary exceptions granted during the active session (exact hosts).
+    public var temporaryExceptions: [TemporaryException]
     public var generatedAt: Date
 
     public init(
@@ -73,6 +77,8 @@ public struct DaemonStatusPayload: Codable, Equatable, Sendable {
         sessionStateCorrupt: Bool,
         sessionStartedAt: Date? = nil,
         breakPolicy: BreakPolicy? = nil,
+        allowTemporaryExceptions: Bool? = nil,
+        temporaryExceptions: [TemporaryException] = [],
         generatedAt: Date = Date()
     ) {
         self.sessionActive = sessionActive
@@ -95,6 +101,8 @@ public struct DaemonStatusPayload: Codable, Equatable, Sendable {
         self.sessionStateCorrupt = sessionStateCorrupt
         self.sessionStartedAt = sessionStartedAt
         self.breakPolicy = breakPolicy
+        self.allowTemporaryExceptions = allowTemporaryExceptions
+        self.temporaryExceptions = temporaryExceptions
         self.generatedAt = generatedAt
     }
 }
@@ -124,6 +132,14 @@ public protocol FocusLockDaemonProtocol {
     /// Forces the daemon to refresh session state, rewrite the policy file
     /// and re-run its enforcement health checks.
     func refresh(reply: @escaping (String?) -> Void)
+
+    // MARK: Temporary exceptions
+
+    /// Grants a temporary exception for one exact host for the rest of the
+    /// active strict session. Only possible when the frozen profile allows
+    /// temporary exceptions; always logged; never outlives the session.
+    /// Replies with the JSON-encoded `TemporaryException` or an error.
+    func grantTemporaryException(host: String, reply: @escaping (Data?, String?) -> Void)
 
     // MARK: Editing (refused by the daemon during an active strict session)
 
