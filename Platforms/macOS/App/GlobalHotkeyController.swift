@@ -32,10 +32,10 @@ final class GlobalHotkeyController: NSObject, ObservableObject {
         InstallEventHandler(
             GetApplicationEventTarget(),
             { _, _, userData -> OSStatus in
-                guard let userData = userData else { return eventNotHandledErr }
+                guard let userData = userData else { return OSStatus(eventNotHandledErr) }
                 let controller = Unmanaged<GlobalHotkeyController>.fromOpaque(userData).takeUnretainedValue()
                 DispatchQueue.main.async { controller.showPanel() }
-                return noErr
+                return OSStatus(noErr)
             },
             1,
             &eventType,
