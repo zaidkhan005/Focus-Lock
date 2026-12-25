@@ -31,8 +31,8 @@ Acceptance criteria:
 
 ## Milestone 2 — Functional local application — **In progress**
 
-Core and CLI are tested. The native app source exists but is not compiled and
-is missing profile/schedule editors.
+Core and CLI are tested. The native app compiles in the macOS CI job but has
+not been run on a Mac, and it is missing profile/schedule editors.
 
 - [x] Local SQLite database with migrations, WAL, transactions, integrity check. (Tested)
 - [x] Profiles, website rules, application rules, domain groups. (Tested)
@@ -42,9 +42,9 @@ is missing profile/schedule editors.
 - [x] Curiosity capture, search, review, export. (Tested)
 - [x] Profile import/export. (Tested)
 - [x] Command-line client end to end. (Tested smoke)
-- [ ] SwiftUI app compiled and run on macOS. (Implemented, not compiled — blocked on macOS host)
+- [ ] SwiftUI app compiled and run on macOS. (Compiles in macOS CI; not yet run on a Mac)
 - [ ] Profile/rule/schedule editors in the UI. (Not started)
-- [x] First-run setup wizard source (permissions, limitations, health). (Implemented, not compiled)
+- [x] First-run setup wizard source (permissions, limitations, health). (Implemented; compiles in macOS CI, not run on a Mac)
 - [ ] Global curiosity capture hotkey (outside the app window). (Not started)
 
 Acceptance: a user can create a profile, add allow rules, start a strict
@@ -54,14 +54,14 @@ Not met until macOS verification.
 ## Milestone 3 — Real website enforcement — **In progress**
 
 - [x] Core rule engine + deny-by-default + wildcards. (Tested)
-- [x] Extension policy evaluator (shared file format). (Implemented, not compiled)
-- [x] Content filter provider source. (Implemented, not compiled)
-- [x] DNS proxy provider source. (Implemented, not compiled)
+- [x] Extension policy evaluator (shared file format). (Tested at core level; macOS glue compiles in CI)
+- [x] Content filter provider source. (Implemented; compiles in macOS CI, not run on a Mac)
+- [x] DNS proxy provider source. (Implemented; compiles in macOS CI, not run on a Mac)
 - [x] Dependency discovery logic. (Tested at core level)
 - [x] Diagnostics/health model. (Tested at core level)
 - [x] Activation flow: OSSystemExtensionRequest for both extensions and
-      NEFilterManager/NEDNSProxyManager configuration save. (Implemented, not compiled)
-- [x] Extension heartbeats + daemon heartbeat health checks. (Core helpers tested; providers/daemon implemented, not compiled)
+      NEFilterManager/NEDNSProxyManager configuration save. (Implemented; compiles in macOS CI, not run on a Mac)
+- [x] Extension heartbeats + daemon heartbeat health checks. (Core helpers tested; providers/daemon compile in CI, not run on a Mac)
 - [ ] Extension decision log drain verified on macOS. (Implemented, not tested)
 - [ ] macOS hardware tests: per-browser hostname coverage (Safari, Firefox,
       Chrome, Edge, Arc), QUIC, DoH/DoT, redirects, CDN, video, IPv6,
@@ -80,7 +80,7 @@ health panel accurately reports what is enforced.
 - [x] Restart recovery and clock-jump behaviour. (Tested in simulation)
 - [x] Corrupt state fail-closed and mirror recovery. (Tested)
 - [x] Emergency recovery path with authorization object and logging. (Core tested)
-- [x] Root daemon + XPC source, admin authorization source. (Implemented, not compiled)
+- [x] Root daemon + XPC source, admin authorization source. (Implemented; compiles in macOS CI, not run on a Mac)
 - [ ] XPC caller Team-ID restriction. (Not started)
 - [ ] Daemon install/uninstall scripts and LaunchDaemon verification. (Not started)
 - [ ] Maximum Lock setup wizard. (Not started)
@@ -95,7 +95,7 @@ strict session on the target Mac; documented admin overrides remain.
 
 - [x] Application allowlist policy (deny by default). (Tested)
 - [x] Network decisions deny flows from prohibited apps. (Tested)
-- [x] Daemon monitor + terminate source. (Implemented, not compiled)
+- [x] Daemon monitor + terminate source. (Implemented; compiles in macOS CI, not run on a Mac)
 - [ ] Verify NSWorkspace access from the root daemon on macOS; fallback to
       libproc if needed. (Blocked)
 - [ ] Optional Endpoint Security launch prevention (only if Apple grants the
@@ -110,7 +110,7 @@ not active.
 - [x] Study-environment plan (apps/files/URLs filtered by policy; offline
       check for files). (Tested)
 - [ ] Launcher in the app (open allowed apps, local files, lecture URLs). (Not started)
-- [ ] Curiosity inbox UI. (Partial source, not compiled)
+- [ ] Curiosity inbox UI. (Partial source; compiles in macOS CI, not run on a Mac)
 - [ ] Offline materials workflow documented for users. (Not started)
 
 Acceptance: starting a session opens only approved items; blocked items are

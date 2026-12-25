@@ -1,6 +1,7 @@
 # ADR-0004: Root LaunchDaemon owns state; the app is an unprivileged XPC client
 
-Status: Accepted (2026-12-24). Daemon/app source written, not compiled.
+Status: Accepted (2026-12-24). Daemon/app source compiles in the macOS CI job
+(2026-12-25); not run on a Mac yet.
 
 ## Context
 

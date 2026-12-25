@@ -62,11 +62,11 @@ Targets in `Package.swift`:
 | `CSQLite` | all | Built (vendored SQLite 3.55.0 amalgamation, public domain) |
 | `FocusLockCore` | all | Built and tested on Linux |
 | `FocusLockCLI` | all | Built and smoke-tested on Linux |
-| `FocusLockXPC` (shared types) | macOS | Source written, not compiled |
-| `FocusLockDaemon` | macOS | Source written, not compiled |
-| `FocusLockFilter` | macOS | Source written, not compiled |
-| `FocusLockDNSProxy` | macOS | Source written, not compiled |
-| `FocusLockApp` | macOS | Source written, not compiled |
+| `FocusLockXPC` (shared types) | macOS | Compiles in macOS CI; not run on a Mac |
+| `FocusLockDaemon` | macOS | Compiles in macOS CI; not run on a Mac |
+| `FocusLockFilter` | macOS | Compiles in macOS CI; not run on a Mac |
+| `FocusLockDNSProxy` | macOS | Compiles in macOS CI; not run on a Mac |
+| `FocusLockApp` | macOS | Compiles in macOS CI; not run on a Mac |
 
 ## 3. Core modules (verified)
 

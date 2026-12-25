@@ -1,13 +1,17 @@
 # FOCUS LOCK — Task Status
 
-Updated: 2026-12-24. Statuses: Not started · In progress · Implemented ·
+Updated: 2026-12-25. Statuses: Not started · In progress · Implemented ·
 Tested · Verified · Blocked. "Tested" means an automated test ran and passed.
+"Compiled on macOS CI" means `swift build` built the target in the GitHub
+Actions macOS job; it has not been run on a Mac.
 "Verified" means acceptance criteria passed on the target platform (macOS).
-Nothing on macOS is Verified yet.
+Nothing on macOS is Verified yet: no feature has been run on a Mac with the
+system extensions enabled.
 
 Environment used for tests: Ubuntu 24.04 (x86_64, Linux VM, gVisor), Swift
-6.1 release toolchain, vendored SQLite 3.55.0. No macOS host, no Apple
-Developer account.
+6.1 release toolchain, vendored SQLite 3.55.0. The macOS targets are built in
+GitHub Actions on a GitHub-hosted macOS 15 Intel runner (`macos-15-intel`).
+No local macOS host, no Apple Developer account.
 
 ## Milestone 0 — Research and feasibility
 
@@ -26,7 +30,7 @@ Developer account.
 | --- | --- | --- |
 | SwiftPM package (`FocusLockCore`, `FocusLockCLI`, vendored `CSQLite`) | Tested | Builds clean on Linux with Swift 6.1 |
 | Documentation set | Implemented | README, CONTRIBUTING, AGENTS, PROJECT_BIBLE, ROADMAP, TASKS, DEVELOPMENT_LOG, SECURITY, docs |
-| CI workflow | Implemented | `.github/workflows/ci.yml` (not yet run on GitHub) |
+| CI workflow | Implemented | `.github/workflows/ci.yml`: Linux job (build, tests, CLI smoke) and macOS job (`swift build` for all targets, core tests). Last green run: 2026-12-25, run 51720756539 |
 | Test runner script | Implemented | `scripts/run-tests.sh` (not executable-bit verified in git) |
 
 ## Milestone 2 — Functional local application
@@ -47,9 +51,9 @@ Developer account.
 | Study environment plan | Tested | ServiceTests |
 | Profile export/import | Tested | ServiceTests |
 | CLI (`focuslock-cli`) | Tested | Smoke test on Linux (profile, rules, session, check, stop refused, curiosity, status, doctor) |
-| SwiftUI app compiles and runs on macOS | Blocked | Source written and syntax-parsed only; needs macOS host + Xcode |
+| SwiftUI app compiles and runs on macOS | In progress | `swift build` compiles FocusLockApp on the macOS 15 CI runner (2026-12-25). Not run on a Mac yet. |
 | Profile / rules / schedule editors in UI | Not started | CLI covers these for now |
-| First-run setup wizard | Implemented (not compiled) | App/SetupWizardView.swift: welcome, limits, install/enable permissions, Maximum Lock account check, health finish step |
+| First-run setup wizard | Implemented (compiled on macOS CI) | App/SetupWizardView.swift: welcome, limits, install/enable permissions, Maximum Lock account check, health finish step. Compiles in CI; not run on a Mac |
 | Global curiosity hotkey outside app | Not started | In-app shortcut only (untested) |
 | Break reminders UI | Not started | Break policy exists in core; never unlocks |
 
@@ -57,13 +61,13 @@ Developer account.
 
 | Task | Status | Notes |
 | --- | --- | --- |
-| Content filter provider (`NEFilterDataProvider`) | Implemented (not compiled) | Platforms/macOS/Filter; compiles only on macOS |
-| DNS proxy provider (`NEDNSProxyProvider`) | Implemented (not compiled) | Platforms/macOS/DNSProxy; UDP only; NXDOMAIN for blocked |
-| Shared policy file + decision log protocol | Implemented (not compiled) | Platforms/macOS/Shared |
-| Extension activation (`OSSystemExtensionRequest` + `NEFilterManager`/`NEDNSProxyManager` save) | Implemented (not compiled) | App/ExtensionActivationController.swift: activate both extensions, wait for approval, enable both configurations, check state, deactivate |
+| Content filter provider (`NEFilterDataProvider`) | Implemented (compiled on macOS CI) | Platforms/macOS/Filter; compiles in the macOS CI job; not run on a Mac |
+| DNS proxy provider (`NEDNSProxyProvider`) | Implemented (compiled on macOS CI) | Platforms/macOS/DNSProxy; UDP only; NXDOMAIN for blocked; compiles in the macOS CI job; not run on a Mac |
+| Shared policy file + decision log protocol | Tested (core helpers) / Implemented (macOS glue, compiled on macOS CI) | Platforms/macOS/Shared; FocusLockXPC compiles in the macOS CI job |
+| Extension activation (`OSSystemExtensionRequest` + `NEFilterManager`/`NEDNSProxyManager` save) | Implemented (compiled on macOS CI) | App/ExtensionActivationController.swift: activate both extensions, wait for approval, enable both configurations, check state, deactivate. Not run on a Mac |
 | Extension heartbeats + daemon heartbeat health checks | Tested (core helpers) / Implemented (providers + daemon) | `HeartbeatWriter`, `LocalFileLog` tested (9 ExtensionSupportTests); providers write heartbeats; daemon checks age + live pid |
 | Decision-log rotation without losing records | Tested (helpers) / Implemented (daemon) | Append with `O_APPEND` per record; daemon renames the live file before reading |
-| First compile of macOS platform targets | Blocked | No macOS host here; syntax-parsed with `swiftc -parse`; CI macOS job now runs `swift build` to surface real compile errors |
+| First compile of macOS platform targets | Tested (CI build) | Passed 2026-12-25 (run 51720756539, commit e568d14): `swift build` built all targets (FocusLockCore, CSQLite, FocusLockCLI, FocusLockXPC, FocusLockFilter, FocusLockDNSProxy, FocusLockDaemon, FocusLockApp) on the macOS 15 Intel CI runner; `swift test` ran 85 core tests with 0 failures there. Compile errors that were found and fixed are in DEVELOPMENT_LOG.md |
 | Entitlements/Info.plist/daemon plist templates | Implemented | Platforms/macOS/Config; Team IDs must be replaced |
 | macOS packaging + notarization | Not started | docs/BUILDING_MACOS.md describes the manual flow |
 | macOS hardware tests (per browser, QUIC, DoH/DoT, redirects, CDN, video, IPv6, VPN, proxy, direct IP) | Blocked | No macOS host |
@@ -80,10 +84,10 @@ Developer account.
 | Forward clock change while off | Tested (documents limitation) | Admin-level limitation, THREAT_MODEL 7b |
 | Corrupt state fail-closed + mirror recovery + logged recovery | Tested | |
 | Emergency recovery (authorization object, logged) | Tested (core) | macOS Authorization Services call not tested |
-| Root daemon + XPC service | Implemented (not compiled) | |
+| Root daemon + XPC service | Implemented (compiled on macOS CI) | FocusLockDaemon and FocusLockXPC compile in the macOS CI job; not run on a Mac |
 | XPC caller code-signature restriction | Not started | |
 | Daemon install/uninstall + LaunchDaemon verification | Not started | Blocked on macOS host / signing |
-| Maximum Lock account check + wizard | In progress | Check written in daemon (uncompiled); wizard not started |
+| Maximum Lock account check + wizard | In progress | Account check compiles in the daemon; the wizard has an account step; not run on a Mac |
 | Hardware threat tests (THREAT_MODEL rows needing a Mac) | Blocked | |
 
 ## Milestone 5 — Application control
@@ -91,7 +95,7 @@ Developer account.
 | Task | Status | Notes |
 | --- | --- | --- |
 | Application allowlist policy + network denial for blocked app | Tested | |
-| Daemon monitoring + termination | Implemented (not compiled) | NSWorkspace; fallback to libproc if needed |
+| Daemon monitoring + termination | Implemented (compiled on macOS CI) | NSWorkspace; not run on a Mac; fallback to libproc if needed |
 | Verify daemon can enumerate/terminate apps in all login states | Blocked | Q3 |
 | Endpoint Security launch prevention | Not started | Needs Apple-granted restricted entitlement; not depended on |
 
@@ -101,7 +105,7 @@ Developer account.
 | --- | --- | --- |
 | Plan generation with policy filtering and offline file check | Tested | |
 | Launcher in app (NSWorkspace.open) | Not started | |
-| Curiosity inbox UI | Implemented (not compiled) | Partial: count + capture bar; full list UI pending |
+| Curiosity inbox UI | Implemented (compiled on macOS CI) | Partial: count + capture bar; full list UI pending; not run on a Mac |
 | Offline materials guide | Not started | |
 
 ## Milestone 7 — Hardening
@@ -127,10 +131,10 @@ Developer account.
 ## Known blockers
 
 1. **No macOS host and no Apple Developer account in this environment.**
-   The macOS platform targets have never been compiled or run, and all
-   hardware tests are blocked on this. Every macOS source file passes a
-   Swift syntax parse; type errors may remain until the first real build
-   (CI macOS job runs `swift build`).
+   The macOS targets compile in the macOS CI job (2026-12-25) and the core
+   tests pass there, but nothing has been run on a Mac: no system extension
+   activation, no daemon, no wizard UI. All hardware tests are blocked on
+   this. Signing, packaging and notarization need an Apple Developer account.
 2. **Prompts and entitlements must be verified on a Mac**: system extension
    approval, filter/DNS configuration save, per-browser hostname coverage,
    heartbeat freshness from the daemon.

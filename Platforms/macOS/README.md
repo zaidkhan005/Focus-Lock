@@ -1,8 +1,9 @@
 # macOS platform layer
 
 These targets compile only on macOS (`Package.swift` adds them inside
-`#if os(macOS)`). They were written on a Linux host and have **not been
-compiled or run**. Status is tracked in TASKS.md.
+`#if os(macOS)`). They **compile in the GitHub Actions macOS CI job**
+(macOS 15, `swift build`), but they have **not been run on a Mac**. Status is
+tracked in TASKS.md.
 
 | Directory | Target | Purpose |
 | --- | --- | --- |
@@ -15,12 +16,11 @@ compiled or run**. Status is tracked in TASKS.md.
 
 Status:
 
-- All files here pass a Swift syntax parse (`swiftc -parse`) only. The macOS
-  targets have **not been compiled or run**: this environment has no macOS
-  SDK. The CI macOS job runs `swift build` to surface real compile errors.
+- All targets here compile in the CI macOS job (2026-12-25). This
+  environment has no macOS SDK, so local builds on Linux cannot compile them.
 - Activation flow is implemented in the app: system extension requests for
   both extensions, content filter and DNS proxy configuration save, status
-  checks and deactivation. Untested on hardware.
+  checks and deactivation. Compiles in CI; untested on hardware.
 - The daemon checks extension liveness through heartbeat files written by the
   extensions every 2 seconds (age, mechanism name, live pid).
 
@@ -28,7 +28,7 @@ Known gaps:
 
 - The app has no profile/rule/schedule editors; the CLI and core cover those.
 - XPC caller code-signature restriction is a TODO for signed builds.
-- Compile or runtime errors are likely on the first macOS build; record fixes
-  in DEVELOPMENT_LOG.md.
+- Runtime behaviour is untested: extension activation, filter and DNS proxy,
+  daemon, XPC and the app UI have not been run on a Mac.
 
 See `../../docs/BUILDING_MACOS.md` and `../../ARCHITECTURE.md`.

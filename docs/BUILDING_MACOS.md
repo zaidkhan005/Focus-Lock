@@ -1,9 +1,10 @@
 # Building and packaging on macOS
 
-Status: **manual, untested procedure.** The macOS targets were written on a
-Linux host and have never been compiled. Expect to fix compile errors and
-adjust APIs on the first macOS build. Do not treat this page as verified
-instructions until DEVELOPMENT_LOG.md records a successful run.
+Status: **manual, untested procedure.** The macOS targets compile in the
+GitHub Actions macOS CI job (`swift build`, macOS 15) and the core tests pass
+there (2026-12-25). The packaging, signing and runtime steps on this page
+have **not** been run on a Mac. Do not treat this page as verified
+instructions until DEVELOPMENT_LOG.md records a successful run on hardware.
 
 Requirements:
 
@@ -28,9 +29,9 @@ ls .build/release/FocusLockApp .build/release/FocusLockDaemon \
    .build/release/focuslock-cli
 ```
 
-If the macOS targets fail to compile (expected on the first attempt), fix the
-sources under `Platforms/macOS/` and record the fixes in DEVELOPMENT_LOG.md.
-The working cross-platform core is unaffected.
+The macOS targets already compile in CI. If a change breaks the macOS build,
+the CI macOS job reports the error lines as annotations and in the job
+summary. The working cross-platform core is unaffected.
 
 ## 2. Assemble the app bundle
 

@@ -73,7 +73,7 @@ Maximum Lock makes the above hold against the *daily-use* account even when
 that person would otherwise reach for administrator rights, by **removing
 administrator rights from the daily account**:
 
-Setup (wizard, to be built; manual steps documented in docs/BUILDING_MACOS.md):
+Setup (the wizard and the manual steps are documented in docs/BUILDING_MACOS.md):
 
 1. Create a separate administrator account (recovery account) with a password
    the daily user does not keep at hand.

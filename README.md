@@ -12,7 +12,7 @@ session, FOCUS LOCK enforces that choice until the deadline.
 FOCUS LOCK is free forever under the GNU GPL-3.0-or-later: no subscriptions, no
 accounts, no telemetry, no cloud dependency.
 
-## Status (honest, as of 2026-12-24)
+## Status (honest, as of 2026-12-25)
 
 This repository is at **early alpha**. The following parts exist and are
 tested on Linux with Swift 6.1:
@@ -28,8 +28,10 @@ tested on Linux with Swift 6.1:
   macOS and Linux.
 - 85 automated tests (`swift test`).
 
-Written but **not yet compiled or run on macOS** (this environment is a Linux
-VM with no macOS SDK and no Apple Developer signing credentials):
+Written for macOS. The targets **compile in the macOS CI job** (macOS 15,
+GitHub Actions) and the 85 core tests also pass there, but **nothing has been
+run on a Mac yet** (this environment is a Linux VM with no macOS SDK and no
+Apple Developer signing credentials):
 
 - `Platforms/macOS/Filter`: Network Extension content filter provider.
 - `Platforms/macOS/DNSProxy`: Network Extension DNS proxy provider.
@@ -42,7 +44,8 @@ VM with no macOS SDK and no Apple Developer signing credentials):
   **first-run setup wizard**.
 
 Not built yet: profile editor UI, app packaging/notarization, and all macOS
-hardware tests. The macOS sources pass a Swift syntax check only. See
+hardware tests. The macOS targets compile in CI, but extension activation,
+the daemon and the app UI have not been run on hardware. See
 [TASKS.md](TASKS.md) and [ROADMAP.md](ROADMAP.md).
 
 ## Quick start (core and CLI on any host)

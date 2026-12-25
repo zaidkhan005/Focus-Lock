@@ -96,23 +96,6 @@ jobs:
           grep -E "error:" "$RUNNER_TEMP/macos-build.log" | head -n 25 | while IFS= read -r line; do
             echo "::error::${line:0:400}"
           done || true
-      - name: Publish macOS build log to a public paste
-        # Temporary debugging aid: the step log needs a login. The URL is
-        # written as an annotation so it can be read without a login. Remove
-        # this step before release (no hidden network requests in the product;
-        # CI already sends the log to GitHub, this sends it to a paste site).
-        if: failure()
-        shell: bash
-        run: |
-          FILE="$RUNNER_TEMP/macos-build.log"
-          if [ ! -f "$FILE" ]; then exit 0; fi
-          URL=$(curl -fsS --max-time 30 --data-binary @"$FILE" https://paste.rs/ 2>/dev/null | tr -d '\n' || true)
-          if [ -z "$URL" ]; then
-            URL=$(curl -fsS --max-time 30 -F "file=@$FILE" https://0x0.st 2>/dev/null | tr -d '\n' || true)
-          fi
-          echo "::error::MACOS_BUILD_LOG_URL=$URL"
-          echo "MACOS_BUILD_LOG_URL=$URL" >> "$GITHUB_STEP_SUMMARY"
-          echo "Build log URL: $URL"
       - name: Run core tests
         run: |
           set -o pipefail

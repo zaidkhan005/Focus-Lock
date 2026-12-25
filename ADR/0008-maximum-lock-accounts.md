@@ -1,7 +1,8 @@
 # ADR-0008: Maximum Lock by separating the daily account from the administrator account
 
-Status: Accepted (2026-12-24). Account check written in the daemon (not
-compiled); setup wizard not built yet.
+Status: Accepted (2026-12-24). Account check is in the daemon and the setup
+wizard has an account step; both compile in the macOS CI job (2026-12-25)
+but have not been run on a Mac.
 
 ## Context
 

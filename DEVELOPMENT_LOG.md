@@ -157,3 +157,67 @@ and write heartbeats/decision records).
   heartbeat freshness, or the wizard UI.
 - Profile/rule/schedule editors, packaging/notarization and hardware tests
   remain open.
+
+## 2026-12-25 — First macOS compile in CI
+
+### Environment
+
+- Linux VM as before; no local macOS SDK. The macOS targets were compiled and
+  the core tests were run in GitHub Actions (`core-macos` job) on a
+  GitHub-hosted `macos-15-intel` runner (macOS 15 SDK, Xcode 16.4, Swift 6.1).
+- The `macos-15` arm64 runner failed to be acquired (“The job was not
+  acquired by Runner of type hosted”) on 4 of 5 attempts, so the job now uses
+  the Intel label.
+- Compiler errors were read from check-run annotations and a temporary paste
+  of the build log (the step log needs a login to download).
+
+### Compile errors found and fixed
+
+- `Filter/main.swift`, `DNSProxy/main.swift`: `NSExtensionMain` does not
+  exist in Swift. System extensions start with
+  `NEProvider.startSystemExtensionMode()` + `dispatchMain()`.
+- `FilterDataProvider.swift`: `NEFilterFlow.sourceAppIdentifier` is
+  unavailable on macOS. Resolve the source app from `sourceAppAuditToken`
+  with `SecCodeCopyGuestWithAttributes` / `SecCodeCopySigningInformation`
+  (`SourceAppIdentifier`); `Security` is linked to `FocusLockFilter`.
+- `DNSProxyProvider.swift`: `NEAppProxyFlow` has no `closeWrite`; the API is
+  `closeWriteWithError(nil)`. Removed a needless `?? []` on `entry.servers`.
+- `SetupWizardView.swift`: the “What is enforced” step had 12 direct children
+  in one view builder (limit 10). Split into two groups.
+- `FocusLockApp.swift`: explicit `Color.` in the Banner `foregroundStyle`
+  ternary.
+- `DaemonService.swift`: XPC method label `refresh(_:)` did not match the
+  protocol requirement `refresh(reply:)`. Rewrote the Authorization Services
+  call with `withCString` and `withUnsafeMutablePointer` so the right name,
+  prompt and `AuthorizationItem` stay alive for the call (two compiler
+  warnings about pointer lifetime).
+- `ExtensionActivationController.swift`: `NEDNSProxyManager` has
+  `providerProtocol`, not `providerConfiguration`; removed `filterBrowsers`
+  (deprecated, not supported on macOS).
+- A flaky Linux round-trip test was fixed earlier on this branch (it did not
+  pin `createdAt` on a decoded rule).
+
+### Checks run
+
+- GitHub Actions run 51720756539 (commit e568d14), `core-linux` job: Linux
+  build, 85 tests, CLI smoke test — passed.
+- Same run, `core-macos` job (`macos-15-intel`): `swift build` built CSQLite,
+  FocusLockCore, FocusLockCLI, FocusLockXPC, FocusLockFilter,
+  FocusLockDNSProxy, FocusLockDaemon and FocusLockApp; `swift test` ran the
+  85 core tests on macOS with 0 failures. Passed.
+- Earlier runs on this branch found the compile errors listed above.
+- CI cleanup: removed the temporary paste.rs upload step and the unused
+  ci-logs branch push steps; kept the error annotations and the job summary.
+  The macOS job uses `macos-15-intel` because the arm64 runner was not
+  acquired.
+
+### Not verified / not done
+
+- No target has been run on a Mac. System extension activation, the filter
+  and DNS proxy at runtime, daemon and XPC, the administrator authorization
+  dialog, the wizard UI, heartbeat freshness and application termination are
+  untested.
+- Packaging, codesigning, notarization and hardware threat tests remain
+  open (need an Apple Developer account and a Mac).
+- Core tests ran on macOS with the debug SwiftPM build; release build and
+  M2 Air performance are not measured.
