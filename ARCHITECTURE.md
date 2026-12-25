@@ -283,7 +283,9 @@ Mac (TASKS.md M3/M8).
 
 - Read/admin: `fetchStatus`, `fetchProfiles`, `fetchRecentLogs`,
   `fetchSchedule`, `fetchHolidays`, `fetchScheduleOverrides`,
-  `fetchDependencySuggestions`, `fetchCuriosity`, `fetchStudyPlan`.
+  `fetchDependencySuggestions`, `fetchCuriosity`, `fetchStudyPlan`,
+  `exportLogs`, `exportCuriosity` (CSV or JSON of all local data; the app
+  asks for a save location and writes the file).
 - Actions that cannot weaken a lock: `startSession`, `captureCuriosity`,
   `setCuriosityReviewed`, `deleteCuriosity`, `rejectDependency`, `refresh`.
 - User-authorized session action: `grantTemporaryException` (one exact host,
@@ -328,10 +330,10 @@ closed; the enforcement loop continues) unless the development variable
   session); reject is allowed at any time. Nothing is approved automatically.
 - Sessions: start a strict session (confirm dialog), open the study
   environment.
-- Curiosity Inbox: list, search, mark reviewed, delete. The capture bar and
-  the global ⌥⌘I Carbon hotkey (active while FOCUS LOCK runs) save ideas via
-  the daemon.
-- Logs and Diagnostics: recent log entries, emergency recovery sheet with a
-  mandatory reason.
+- Curiosity Inbox: list, search, mark reviewed, delete, export the whole
+  inbox as CSV or JSON. The capture bar and the global ⌥⌘I Carbon hotkey
+  (active while FOCUS LOCK runs) save ideas via the daemon.
+- Logs and Diagnostics: recent log entries with full-log CSV/JSON export,
+  emergency recovery sheet with a mandatory reason.
 - None of these UI paths exists yet on a Mac runtime; they are compiled in
   the macOS CI job only.

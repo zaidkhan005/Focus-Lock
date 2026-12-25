@@ -351,6 +351,66 @@ final class AppModel: ObservableObject {
         }
     }
 
+    // MARK: - Local export
+
+    /// Fetches a CSV or JSON export of all local logs from the daemon, asks
+    /// for a save location and writes the file. The app never reads the
+    /// root-owned database directly, and nothing is uploaded.
+    func exportLogs(format: ExportFormat) {
+        guard let proxy = proxy() else { return }
+        proxy.exportLogs(format: format.rawValue) { [weak self] data, error in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                if let error = error {
+                    self.message = "Logs were not exported: \(error)"
+                    return
+                }
+                guard let data = data else {
+                    self.message = "Logs were not exported: the daemon returned no data."
+                    return
+                }
+                self.saveExport(data, defaultName: "focuslock-logs.\(format.rawValue)", label: "Logs")
+            }
+        }
+    }
+
+    /// Fetches a CSV or JSON export of the whole curiosity inbox from the
+    /// daemon, asks for a save location and writes the file.
+    func exportCuriosity(format: ExportFormat) {
+        guard let proxy = proxy() else { return }
+        proxy.exportCuriosity(format: format.rawValue) { [weak self] data, error in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                if let error = error {
+                    self.message = "Curiosity inbox was not exported: \(error)"
+                    return
+                }
+                guard let data = data else {
+                    self.message = "Curiosity inbox was not exported: the daemon returned no data."
+                    return
+                }
+                self.saveExport(data, defaultName: "focuslock-curiosity.\(format.rawValue)", label: "Curiosity inbox")
+            }
+        }
+    }
+
+    private func saveExport(_ data: Data, defaultName: String, label: String) {
+        let panel = NSSavePanel()
+        panel.title = "Export \(label.lowercased())"
+        panel.nameFieldStringValue = defaultName
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else {
+            message = "Export cancelled."
+            return
+        }
+        do {
+            try data.write(to: url, options: .atomic)
+            message = "\(label) exported to \(url.path)."
+        } catch {
+            message = "\(label) could not be exported: \(error.localizedDescription)"
+        }
+    }
+
     // MARK: - Study environment launcher
 
     /// Asks the daemon for the filtered study plan of a profile (or of the

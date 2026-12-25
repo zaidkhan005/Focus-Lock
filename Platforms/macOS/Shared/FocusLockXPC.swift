@@ -187,4 +187,12 @@ public protocol FocusLockDaemonProtocol {
     /// given profile id (empty string means the first profile). Read-only:
     /// the app opens only the items in the returned plan.
     func fetchStudyPlan(profileID: String, reply: @escaping (Data?, String?) -> Void)
+
+    // MARK: Local export
+
+    /// CSV or JSON export ("csv" or "json") of all local log entries.
+    /// Read-only; the app asks for a save location and writes the file.
+    func exportLogs(format: String, reply: @escaping (Data?, String?) -> Void)
+    /// CSV or JSON export ("csv" or "json") of the curiosity inbox.
+    func exportCuriosity(format: String, reply: @escaping (Data?, String?) -> Void)
 }

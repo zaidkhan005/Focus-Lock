@@ -743,6 +743,42 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
         }
     }
 
+    func exportLogs(format: String, reply: @escaping (Data?, String?) -> Void) {
+        queue.async { [weak self] in
+            guard let self = self else { reply(nil, "Daemon is shutting down."); return }
+            guard let parsed = ExportFormat(rawValue: format) else {
+                reply(nil, "Unknown export format: \(format)")
+                return
+            }
+            do {
+                reply(try self.service.exportLogs(format: parsed), nil)
+            } catch {
+                reply(nil, error.localizedDescription)
+            }
+        }
+    }
+
+    func exportCuriosity(format: String, reply: @escaping (Data?, String?) -> Void) {
+        queue.async { [weak self] in
+            guard let self = self else { reply(nil, "Daemon is shutting down."); return }
+            guard let parsed = ExportFormat(rawValue: format) else {
+                reply(nil, "Unknown export format: \(format)")
+                return
+            }
+            do {
+                let items = try self.service.curiosity()
+                switch parsed {
+                case .csv:
+                    reply(Data(CuriosityExporter.csv(items: items).utf8), nil)
+                case .json:
+                    reply(try CuriosityExporter.json(items: items), nil)
+                }
+            } catch {
+                reply(nil, error.localizedDescription)
+            }
+        }
+    }
+
     func fetchStudyPlan(profileID: String, reply: @escaping (Data?, String?) -> Void) {
         queue.async { [weak self] in
             guard let self = self else { reply(nil, "Daemon is shutting down."); return }

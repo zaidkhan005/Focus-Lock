@@ -649,6 +649,18 @@ struct LogsView: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Recent log entries").font(.headline)
+                Spacer()
+                Button("Export CSV") { model.exportLogs(format: .csv) }
+                    .disabled(!model.daemonReachable)
+                Button("Export JSON") { model.exportLogs(format: .json) }
+                    .disabled(!model.daemonReachable)
+            }
+            Text("The list shows the newest 100 entries. Export writes the full local log to a file you choose. Logs stay on this Mac; nothing is uploaded.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         if model.logs.isEmpty {
             Text("No log entries.").foregroundStyle(.secondary)
         }
@@ -674,6 +686,7 @@ struct LogsView: View {
             .padding(.vertical, 4)
             Divider()
         }
+        }
     }
 }
 
@@ -697,8 +710,12 @@ struct CuriosityView: View {
                     search = ""
                     model.fetchCuriosity(search: "")
                 }
+                Button("Export CSV") { model.exportCuriosity(format: .csv) }
+                    .disabled(!model.daemonReachable)
+                Button("Export JSON") { model.exportCuriosity(format: .json) }
+                    .disabled(!model.daemonReachable)
             }
-            Text("Use the capture bar below, or press ⌥⌘I from any application while FOCUS LOCK is running. Capturing never opens a browser and never changes the session. Review and delete ideas here, or export them with the command-line client.")
+            Text("Use the capture bar below, or press ⌥⌘I from any application while FOCUS LOCK is running. Capturing never opens a browser and never changes the session. Review and delete ideas here. Export writes the whole inbox to a CSV or JSON file you choose; nothing is uploaded.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             if model.curiosityItems.isEmpty {

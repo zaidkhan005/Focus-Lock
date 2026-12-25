@@ -86,9 +86,13 @@ unlock anything. System notifications are not implemented.
 
 ## Export and backup
 
-- Logs: `focuslock-cli --db PATH logs export csv|json --out FILE` (run as root
-  for the installed database).
-- Curiosity inbox: `focuslock-cli --db PATH curiosity export csv|json --out FILE`.
+- Logs: in the app, open **Logs** and press **Export CSV** or **Export JSON**.
+  The daemon builds the full export and the app asks where to save it.
+  Alternative: `focuslock-cli --db PATH logs export csv|json --out FILE` (run
+  as root for the installed database).
+- Curiosity inbox: in the app, open **Curiosity Inbox** and press
+  **Export CSV** or **Export JSON**. Alternative: `focuslock-cli --db PATH
+  curiosity export csv|json --out FILE`.
 - Profiles: `focuslock-cli --db PATH profile list` shows ids; copying the
   SQLite database under `/Library/Application Support/FocusLock/` as root
   backs up everything, including session state.

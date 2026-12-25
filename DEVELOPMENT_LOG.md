@@ -439,3 +439,51 @@ and write heartbeats/decision records).
   policy before a browser retry is a runtime behaviour that needs a Mac.
 - The detailed blocked page (`blockedPageInfo`) and a local 127.0.0.1 block
   page are still not shown in the app or served by an extension (M3 item).
+
+### macOS CI result for the temporary exception control
+
+- GitHub Actions run 51785740548 (commit b1ae758): both jobs completed
+  successfully. `core-linux` passed; `core-macos` (job 160095327507,
+  `macos-15-intel`) passed: all targets built and 90 tests passed on macOS.
+  The new XPC method, status payload fields and Dashboard sheet **compile**;
+  they have not been run on a Mac.
+
+## 2026-12-25 — CSV/JSON export from the app (logs and curiosity inbox)
+
+### What changed
+
+- Gap found: log and curiosity export existed only in the CLI, which needs
+  `sudo` for the installed root-owned database. The app had no export path.
+- XPC protocol (`Platforms/macOS/Shared/FocusLockXPC.swift`): added read-only
+  `exportLogs(format:reply:)` and `exportCuriosity(format:reply:)` ("csv" or
+  "json").
+- Daemon (`Platforms/macOS/Daemon/DaemonService.swift`): `exportLogs` calls
+  `FocusLockService.exportLogs(format:)`; `exportCuriosity` uses
+  `CuriosityExporter.csv`/`.json`. Unknown formats return an error.
+- App model (`Platforms/macOS/App/AppModel.swift`): `exportLogs(format:)` and
+  `exportCuriosity(format:)` fetch the export from the daemon, then open an
+  `NSSavePanel`, write the file atomically and report the path (or the error
+  or cancellation) in the banner.
+- App UI (`Platforms/macOS/App/FocusLockApp.swift`): Logs view has Export CSV
+  and Export JSON buttons for the full log; Curiosity Inbox has the same for
+  the whole inbox. Buttons are disabled when the daemon is unreachable.
+- Docs: ARCHITECTURE.md §15/§16, TASKS.md, docs/TROUBLESHOOTING.md.
+
+### Checks run
+
+- Linux (Swift 6.1): core tests unchanged (core exporters already tested in
+  `testLogExportAndDeletionGuards` and
+  `testCuriosityCaptureSearchReviewAndExport`).
+- `swiftc -parse` on FocusLockXPC, DaemonService, AppModel, FocusLockApp:
+  pass (parse only; not a type check).
+- macOS CI result for this change: recorded in the next entry.
+
+### Not verified / not done
+
+- Nothing new was run on a Mac. The save panel path is untested at runtime.
+- Still open: detailed blocked page (`blockedPageInfo`) is not shown anywhere
+  in the app; no local 127.0.0.1 block page exists (M3 item). System
+  notifications for break reminders are not implemented (in-window reminders
+  only, by design). No in-app updater (manual update design only). Endpoint
+  Security launch prevention and all packaging/signing/hardware tests remain
+  blocked on a Mac and an Apple Developer account.
