@@ -65,7 +65,7 @@ final class DNSProxyProvider: NEDNSProxyProvider {
         flow.readDatagrams { [weak self, weak flow] datagrams, endpoints, error in
             guard let self = self, let flow = flow else { return }
             if error != nil {
-                flow.closeWrite(withCompletionHandler: nil)
+                flow.closeWriteWithError(nil)
                 return
             }
             guard let datagrams = datagrams, let endpoints = endpoints, !datagrams.isEmpty else {
