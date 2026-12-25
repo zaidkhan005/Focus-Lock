@@ -44,7 +44,7 @@ hotkey) compiles in the macOS CI job but has not been run on a Mac.
 - [x] Profile import/export. (Tested)
 - [x] Command-line client end to end. (Tested smoke)
 - [ ] SwiftUI app compiled and run on macOS. (Compiles in macOS CI; not yet run on a Mac)
-- [x] Profile/rule/schedule editors in the UI, including holidays and one-off overrides and a dependency suggestions view. (Implemented; not yet compiled on macOS CI for the holiday/override/dependency editors, not run on a Mac)
+- [x] Profile/rule/schedule editors in the UI, including holidays and one-off overrides and a dependency suggestions view. (Implemented; compiles in macOS CI since run 51784903542, not run on a Mac)
 - [x] First-run setup wizard source (permissions, limitations, health). (Implemented; compiles in macOS CI, not run on a Mac)
 - [x] Global curiosity capture hotkey (outside the app window). (Implemented with Carbon hotkey; compiles in macOS CI, active only while the app runs, not run on a Mac)
 

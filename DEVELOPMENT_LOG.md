@@ -379,3 +379,16 @@ and write heartbeats/decision records).
   update design only), Endpoint Security launch prevention (needs the
   Apple-granted entitlement), signed/notarized build and all hardware tests
   (no Mac, no Apple Developer account).
+
+### macOS CI result for the holiday/override and dependency suggestion change
+
+- GitHub Actions run 51784903542 (commit 81c48d5): both jobs completed
+  successfully. `core-linux` passed (build, 90 tests, CLI smoke);
+  `core-macos` (job 160092697521, `macos-15-intel`) passed: `swift build`
+  built all targets (FocusLockCore, CSQLite, FocusLockCLI, FocusLockXPC,
+  FocusLockFilter, FocusLockDNSProxy, FocusLockDaemon, FocusLockApp) and
+  `swift test` ran 90 tests with 0 failures. No compile errors or new
+  warnings in the annotations.
+- This confirms the new XPC protocol methods, the daemon implementations and
+  the SwiftUI holiday/override and dependency views **compile**. They have
+  still not been run on a Mac.
