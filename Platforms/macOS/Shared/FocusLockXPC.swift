@@ -46,6 +46,10 @@ public struct DaemonStatusPayload: Codable, Equatable, Sendable {
     public var curiosityCount: Int
     public var blockedAttempts: Int
     public var sessionStateCorrupt: Bool
+    /// Start of the active strict session, used for break reminders.
+    public var sessionStartedAt: Date?
+    /// Break policy of the frozen session snapshot. A break never unlocks.
+    public var breakPolicy: BreakPolicy?
     public var generatedAt: Date
 
     public init(
@@ -67,6 +71,8 @@ public struct DaemonStatusPayload: Codable, Equatable, Sendable {
         curiosityCount: Int,
         blockedAttempts: Int,
         sessionStateCorrupt: Bool,
+        sessionStartedAt: Date? = nil,
+        breakPolicy: BreakPolicy? = nil,
         generatedAt: Date = Date()
     ) {
         self.sessionActive = sessionActive
@@ -87,6 +93,8 @@ public struct DaemonStatusPayload: Codable, Equatable, Sendable {
         self.curiosityCount = curiosityCount
         self.blockedAttempts = blockedAttempts
         self.sessionStateCorrupt = sessionStateCorrupt
+        self.sessionStartedAt = sessionStartedAt
+        self.breakPolicy = breakPolicy
         self.generatedAt = generatedAt
     }
 }
@@ -116,4 +124,30 @@ public protocol FocusLockDaemonProtocol {
     /// Forces the daemon to refresh session state, rewrite the policy file
     /// and re-run its enforcement health checks.
     func refresh(reply: @escaping (String?) -> Void)
+
+    // MARK: Editing (refused by the daemon during an active strict session)
+
+    /// Creates or replaces a profile from a JSON-encoded `Profile`. Replies
+    /// with the saved profile (JSON) or an error.
+    func saveProfile(_ profileData: Data, reply: @escaping (Data?, String?) -> Void)
+    func deleteProfile(id: String, reply: @escaping (String?) -> Void)
+    /// JSON-encoded `[ScheduleRule]`.
+    func fetchSchedule(_ reply: @escaping (Data?, String?) -> Void)
+    /// Saves one schedule rule (JSON-encoded `ScheduleRule`).
+    func saveScheduleRule(_ ruleData: Data, reply: @escaping (String?) -> Void)
+    func deleteScheduleRule(id: String, reply: @escaping (String?) -> Void)
+
+    // MARK: Curiosity inbox
+
+    /// JSON-encoded `[CuriosityItem]`, filtered by `search` when not empty.
+    func fetchCuriosity(_ search: String, reply: @escaping (Data?, String?) -> Void)
+    func setCuriosityReviewed(id: String, reviewed: Bool, reply: @escaping (String?) -> Void)
+    func deleteCuriosity(id: String, reply: @escaping (String?) -> Void)
+
+    // MARK: Study environment
+
+    /// JSON-encoded `StudyEnvironmentPlan` for the active session or for the
+    /// given profile id (empty string means the first profile). Read-only:
+    /// the app opens only the items in the returned plan.
+    func fetchStudyPlan(profileID: String, reply: @escaping (Data?, String?) -> Void)
 }

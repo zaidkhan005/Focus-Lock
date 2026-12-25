@@ -10,6 +10,10 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
 
     private let service: FocusLockService
     private let stateDirectory: URL
+    /// False when the daemon has no code-signing identity and no development
+    /// override is set. The enforcement loop keeps running, but no XPC
+    /// connection is accepted (fail closed).
+    private let acceptConnections: Bool
     private let queue = DispatchQueue(label: "com.focuslock.daemon.queue")
     private let extensionQueue = DispatchQueue(label: "com.focuslock.daemon.extensions", attributes: .concurrent)
     private var timer: DispatchSourceTimer?
@@ -19,15 +23,21 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
         encoder.dateEncodingStrategy = .secondsSince1970
         return encoder
     }()
+    private let decoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        return decoder
+    }()
 
     /// Name of the signed system extension bundle identifier. Must match the
     /// bundle identifiers in Info.plist and the provisioning profiles.
     private let filterBundleIdentifier = "com.focuslock.app.filter"
     private let dnsProxyBundleIdentifier = "com.focuslock.app.dnsproxy"
 
-    init(service: FocusLockService, stateDirectory: URL) {
+    init(service: FocusLockService, stateDirectory: URL, acceptConnections: Bool = true) {
         self.service = service
         self.stateDirectory = stateDirectory
+        self.acceptConnections = acceptConnections
         super.init()
     }
 
@@ -62,8 +72,16 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
         // The daemon is root. All mutating methods are safe-by-design: they
         // cannot weaken an active lock. Emergency recovery verifies
         // administrator credentials in-process, regardless of the caller.
-        // TODO(M4): also require the caller's code signature to match the
-        // app's Team ID once a signed build exists (see SECURITY.md).
+        //
+        // Caller restriction: main.swift sets a code-signing requirement on
+        // the listener (same Team ID as the daemon, identifier
+        // com.focuslock.app) when the daemon has a signing identity. Without
+        // a signing identity the listener accepts nothing unless the
+        // development override is set.
+        guard acceptConnections else {
+            daemonLog("rejected an XPC connection: caller signature cannot be verified and FOCUSLOCK_XPC_ALLOW_ANY is not set")
+            return false
+        }
         newConnection.exportedInterface = NSXPCInterface(with: FocusLockDaemonProtocol.self)
         newConnection.exportedObject = self
         newConnection.resume()
@@ -384,7 +402,9 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
             pendingDependencies: pending,
             curiosityCount: curiosity,
             blockedAttempts: blocked,
-            sessionStateCorrupt: corrupt
+            sessionStateCorrupt: corrupt,
+            sessionStartedAt: session?.record.startedAtWall,
+            breakPolicy: session?.record.policy.breakPolicy
         )
     }
 
@@ -476,6 +496,131 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
                 reply(nil)
             } catch {
                 reply(error.localizedDescription)
+            }
+        }
+    }
+
+    // MARK: Editing (guards live in FocusLockService)
+
+    func saveProfile(_ profileData: Data, reply: @escaping (Data?, String?) -> Void) {
+        queue.async { [weak self] in
+            guard let self = self else { reply(nil, "Daemon is shutting down."); return }
+            do {
+                let profile = try self.decoder.decode(Profile.self, from: profileData)
+                let saved = try self.service.saveProfile(profile)
+                reply(try self.encoder.encode(saved), nil)
+            } catch {
+                reply(nil, error.localizedDescription)
+            }
+        }
+    }
+
+    func deleteProfile(id: String, reply: @escaping (String?) -> Void) {
+        queue.async { [weak self] in
+            guard let self = self else { reply("Daemon is shutting down."); return }
+            guard let uuid = UUID(uuidString: id) else { reply("Invalid profile id."); return }
+            do {
+                try self.service.deleteProfile(id: uuid)
+                reply(nil)
+            } catch {
+                reply(error.localizedDescription)
+            }
+        }
+    }
+
+    func fetchSchedule(_ reply: @escaping (Data?, String?) -> Void) {
+        queue.async { [weak self] in
+            guard let self = self else { reply(nil, "Daemon is shutting down."); return }
+            do {
+                reply(try self.encoder.encode(try self.service.store.allScheduleRules()), nil)
+            } catch {
+                reply(nil, error.localizedDescription)
+            }
+        }
+    }
+
+    func saveScheduleRule(_ ruleData: Data, reply: @escaping (String?) -> Void) {
+        queue.async { [weak self] in
+            guard let self = self else { reply("Daemon is shutting down."); return }
+            do {
+                let rule = try self.decoder.decode(ScheduleRule.self, from: ruleData)
+                try self.service.saveScheduleRule(rule)
+                reply(nil)
+            } catch {
+                reply(error.localizedDescription)
+            }
+        }
+    }
+
+    func deleteScheduleRule(id: String, reply: @escaping (String?) -> Void) {
+        queue.async { [weak self] in
+            guard let self = self else { reply("Daemon is shutting down."); return }
+            guard let uuid = UUID(uuidString: id) else { reply("Invalid schedule rule id."); return }
+            do {
+                try self.service.deleteScheduleRule(id: uuid)
+                reply(nil)
+            } catch {
+                reply(error.localizedDescription)
+            }
+        }
+    }
+
+    func fetchCuriosity(_ search: String, reply: @escaping (Data?, String?) -> Void) {
+        queue.async { [weak self] in
+            guard let self = self else { reply(nil, "Daemon is shutting down."); return }
+            do {
+                let trimmed = search.trimmingCharacters(in: .whitespacesAndNewlines)
+                let filter = CuriosityFilter(search: trimmed.isEmpty ? nil : trimmed)
+                reply(try self.encoder.encode(try self.service.curiosity(filter: filter)), nil)
+            } catch {
+                reply(nil, error.localizedDescription)
+            }
+        }
+    }
+
+    func setCuriosityReviewed(id: String, reviewed: Bool, reply: @escaping (String?) -> Void) {
+        queue.async { [weak self] in
+            guard let self = self else { reply("Daemon is shutting down."); return }
+            guard let uuid = UUID(uuidString: id) else { reply("Invalid curiosity item id."); return }
+            do {
+                _ = try self.service.setCuriosityReviewed(id: uuid, reviewed: reviewed)
+                reply(nil)
+            } catch {
+                reply(error.localizedDescription)
+            }
+        }
+    }
+
+    func deleteCuriosity(id: String, reply: @escaping (String?) -> Void) {
+        queue.async { [weak self] in
+            guard let self = self else { reply("Daemon is shutting down."); return }
+            guard let uuid = UUID(uuidString: id) else { reply("Invalid curiosity item id."); return }
+            do {
+                try self.service.deleteCuriosity(id: uuid)
+                reply(nil)
+            } catch {
+                reply(error.localizedDescription)
+            }
+        }
+    }
+
+    func fetchStudyPlan(profileID: String, reply: @escaping (Data?, String?) -> Void) {
+        queue.async { [weak self] in
+            guard let self = self else { reply(nil, "Daemon is shutting down."); return }
+            let requested: UUID?
+            if profileID.isEmpty {
+                requested = nil
+            } else if let uuid = UUID(uuidString: profileID) {
+                requested = uuid
+            } else {
+                reply(nil, "Invalid profile id.")
+                return
+            }
+            do {
+                let plan = try self.service.studyEnvironmentPlan(profileID: requested)
+                reply(try self.encoder.encode(plan), nil)
+            } catch {
+                reply(nil, error.localizedDescription)
             }
         }
     }

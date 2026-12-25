@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import AppKit
 import FocusLockCore
 import FocusLockXPC
 
@@ -9,6 +10,8 @@ import FocusLockXPC
 final class AppModel: ObservableObject {
     @Published var status: DaemonStatusPayload?
     @Published var profiles: [Profile] = []
+    @Published var scheduleRules: [ScheduleRule] = []
+    @Published var curiosityItems: [CuriosityItem] = []
     @Published var logs: [LogEntry] = []
     @Published var connectionError: String?
     @Published var message: String?
@@ -19,6 +22,11 @@ final class AppModel: ObservableObject {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
         return decoder
+    }()
+    private let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .secondsSince1970
+        return encoder
     }()
 
     private func proxy() -> FocusLockDaemonProtocol? {
@@ -69,6 +77,8 @@ final class AppModel: ObservableObject {
             }
         }
         fetchLogs()
+        fetchSchedule()
+        fetchCuriosity(search: "")
     }
 
     /// Asks the daemon to refresh session state, rewrite the policy file and
@@ -132,5 +142,157 @@ final class AppModel: ObservableObject {
                 self?.refresh()
             }
         }
+    }
+
+    // MARK: - Profile and rule editing
+
+    /// Creates or updates a profile. The daemon refuses the change during a
+    /// strict session and returns the reason as the error text.
+    func saveProfile(_ profile: Profile) {
+        guard let proxy = proxy(), let data = try? encoder.encode(profile) else { return }
+        proxy.saveProfile(data) { [weak self] _, error in
+            DispatchQueue.main.async {
+                self?.message = error.map { "Profile was not saved: \($0)" } ?? "Profile “\(profile.name)” saved."
+                self?.refresh()
+            }
+        }
+    }
+
+    func deleteProfile(_ profile: Profile) {
+        guard let proxy = proxy() else { return }
+        proxy.deleteProfile(id: profile.id.uuidString) { [weak self] error in
+            DispatchQueue.main.async {
+                self?.message = error.map { "Profile was not deleted: \($0)" } ?? "Profile “\(profile.name)” deleted."
+                self?.refresh()
+            }
+        }
+    }
+
+    // MARK: - Schedule editing
+
+    func fetchSchedule() {
+        guard let proxy = proxy() else { return }
+        proxy.fetchSchedule { [weak self] data, _ in
+            DispatchQueue.main.async {
+                guard let self = self, let data = data, let rules = try? self.decoder.decode([ScheduleRule].self, from: data) else { return }
+                self.scheduleRules = rules
+            }
+        }
+    }
+
+    func saveScheduleRule(_ rule: ScheduleRule) {
+        guard let proxy = proxy(), let data = try? encoder.encode(rule) else { return }
+        proxy.saveScheduleRule(data) { [weak self] error in
+            DispatchQueue.main.async {
+                self?.message = error.map { "Schedule rule was not saved: \($0)" } ?? "Schedule rule “\(rule.name)” saved."
+                self?.fetchSchedule()
+            }
+        }
+    }
+
+    func deleteScheduleRule(_ rule: ScheduleRule) {
+        guard let proxy = proxy() else { return }
+        proxy.deleteScheduleRule(id: rule.id.uuidString) { [weak self] error in
+            DispatchQueue.main.async {
+                self?.message = error.map { "Schedule rule was not deleted: \($0)" } ?? "Schedule rule “\(rule.name)” deleted."
+                self?.fetchSchedule()
+            }
+        }
+    }
+
+    // MARK: - Curiosity inbox
+
+    func fetchCuriosity(search: String) {
+        guard let proxy = proxy() else { return }
+        proxy.fetchCuriosity(search) { [weak self] data, _ in
+            DispatchQueue.main.async {
+                guard let self = self, let data = data, let items = try? self.decoder.decode([CuriosityItem].self, from: data) else { return }
+                self.curiosityItems = items
+            }
+        }
+    }
+
+    func setCuriosityReviewed(id: UUID, reviewed: Bool) {
+        guard let proxy = proxy() else { return }
+        proxy.setCuriosityReviewed(id: id.uuidString, reviewed: reviewed) { [weak self] error in
+            DispatchQueue.main.async {
+                if let error = error { self?.message = "Curiosity item was not updated: \(error)" }
+                self?.refresh()
+            }
+        }
+    }
+
+    func deleteCuriosity(id: UUID) {
+        guard let proxy = proxy() else { return }
+        proxy.deleteCuriosity(id: id.uuidString) { [weak self] error in
+            DispatchQueue.main.async {
+                if let error = error { self?.message = "Curiosity item was not deleted: \(error)" }
+                self?.refresh()
+            }
+        }
+    }
+
+    // MARK: - Study environment launcher
+
+    /// Asks the daemon for the filtered study plan of a profile (or of the
+    /// active session) and opens only the items in that plan. Skipped items
+    /// are shown to the user and never opened.
+    func openStudyEnvironment(profileID: UUID?) {
+        guard let proxy = proxy() else { return }
+        proxy.fetchStudyPlan(profileID: profileID?.uuidString ?? "") { [weak self] data, error in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                if let error = error {
+                    self.message = "Study environment was not opened: \(error)"
+                    return
+                }
+                guard let data = data, let plan = try? self.decoder.decode(StudyEnvironmentPlan.self, from: data) else {
+                    self.message = "The study environment plan could not be read."
+                    return
+                }
+                self.launchStudyPlan(plan)
+            }
+        }
+    }
+
+    private func launchStudyPlan(_ plan: StudyEnvironmentPlan) {
+        let workspace = NSWorkspace.shared
+        var opened = 0
+        var failed: [String] = []
+        for bundleID in plan.applicationsToOpen {
+            guard let url = workspace.urlForApplication(withBundleIdentifier: bundleID) else {
+                failed.append("application \(bundleID) is not installed")
+                continue
+            }
+            workspace.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { [weak self] _, error in
+                if let error = error {
+                    DispatchQueue.main.async { self?.message = "Could not open \(bundleID): \(error.localizedDescription)" }
+                }
+            }
+            opened += 1
+        }
+        for path in plan.filesToOpen {
+            if workspace.open(URL(fileURLWithPath: path)) {
+                opened += 1
+            } else {
+                failed.append("could not open \(path)")
+            }
+        }
+        for url in plan.urlsToOpen {
+            if workspace.open(url) {
+                opened += 1
+            } else {
+                failed.append("could not open \(url.absoluteString)")
+            }
+        }
+        var summary = "Study environment “\(plan.name)”: opened \(opened) item(s)."
+        let skipped = plan.skippedItems + failed
+        if !skipped.isEmpty {
+            summary += " Skipped: " + skipped.joined(separator: "; ")
+        }
+        if opened == 0 && skipped.isEmpty {
+            summary = "Study environment “\(plan.name)” has no items. Add applications, local files or allowed lecture URLs to the profile."
+        }
+        message = summary
     }
 }

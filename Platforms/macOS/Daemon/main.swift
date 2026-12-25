@@ -1,6 +1,7 @@
 import Foundation
 import FocusLockCore
 import FocusLockXPC
+import Security
 
 // FocusLockDaemon: the privileged enforcement service.
 //
@@ -15,6 +16,24 @@ import FocusLockXPC
 func daemonLog(_ message: String) {
     let formatter = ISO8601DateFormatter()
     FileHandle.standardError.write(Data("[\(formatter.string(from: Date()))] focuslock-daemon: \(message)\n".utf8))
+}
+
+/// Code-signing requirement for XPC clients of the root daemon: the caller
+/// must be the FOCUS LOCK app signed by the same Team ID as this daemon.
+/// Returns nil when the daemon itself has no Team ID (unsigned or ad-hoc
+/// development build).
+func appClientSigningRequirement() -> String? {
+    var selfCode: SecCode?
+    guard SecCodeCopySelf([], &selfCode) == errSecSuccess, let code = selfCode else { return nil }
+    var information: CFDictionary?
+    let flags = SecCSFlags(rawValue: UInt32(kSecCSSigningInformation))
+    guard SecCodeCopySigningInformation(code, flags, &information) == errSecSuccess,
+          let info = information as? [String: Any],
+          let teamID = info[kSecCodeInfoTeamIdentifier as String] as? String,
+          !teamID.isEmpty else {
+        return nil
+    }
+    return "anchor apple generic and identifier \"\(focusLockAppBundleIdentifier)\" and certificate leaf[subject.OU] = \"\(teamID)\""
 }
 
 // Optional development overrides. The installed daemon uses the defaults.
@@ -52,10 +71,26 @@ do {
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: databasePath + suffix)
     }
     let service = FocusLockService(store: store)
-    let daemon = DaemonService(service: service, stateDirectory: stateDirectory)
+
+    // Restrict XPC callers to the signed FOCUS LOCK app (same Team ID). The
+    // enforcement loop runs in every case. When the daemon is unsigned, no
+    // signature can be verified, so XPC connections are refused unless the
+    // explicit development override is set.
+    let requirement = appClientSigningRequirement()
+    let allowAny = ProcessInfo.processInfo.environment["FOCUSLOCK_XPC_ALLOW_ANY"] == "1"
+    let acceptConnections = requirement != nil || allowAny
+    let daemon = DaemonService(service: service, stateDirectory: stateDirectory, acceptConnections: acceptConnections)
 
     let listener = NSXPCListener(machServiceName: focusLockDaemonServiceName)
     listener.delegate = daemon
+    if let requirement = requirement {
+        listener.setConnectionCodeSigningRequirement(requirement)
+        daemonLog("XPC caller requirement: \(requirement)")
+    } else if allowAny {
+        daemonLog("WARNING: FOCUSLOCK_XPC_ALLOW_ANY=1 is set. XPC callers are not signature-checked (development only).")
+    } else {
+        daemonLog("Daemon has no code-signing Team ID. XPC connections will be refused; enforcement continues. For development only, set FOCUSLOCK_XPC_ALLOW_ANY=1.")
+    }
     listener.resume()
     daemon.start()
     daemonLog("started; database=\(databasePath) stateDirectory=\(stateDirectory.path)")

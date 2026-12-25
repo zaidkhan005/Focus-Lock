@@ -83,6 +83,7 @@ targets += [
         linkerSettings: [
             .linkedFramework("SwiftUI"),
             .linkedFramework("AppKit"),
+            .linkedFramework("Carbon"),
             .linkedFramework("NetworkExtension"),
             .linkedFramework("SystemExtensions"),
         ]

@@ -6,6 +6,7 @@ import FocusLockXPC
 struct FocusLockApp: App {
     @StateObject private var model = AppModel()
     @StateObject private var activation = ExtensionActivationController()
+    @StateObject private var hotkey = GlobalHotkeyController()
     @AppStorage("focuslock.setupCompleted") private var setupCompleted = false
     @State private var showWizard = false
 
@@ -16,6 +17,10 @@ struct FocusLockApp: App {
                 .environmentObject(activation)
                 .frame(minWidth: 980, minHeight: 640)
                 .task {
+                    hotkey.onCapture = { text, priority in
+                        model.capture(text: text, tags: [], priority: priority)
+                    }
+                    hotkey.register()
                     if !setupCompleted {
                         showWizard = true
                     }
@@ -55,6 +60,7 @@ struct ContentView: View {
     enum SidebarItem: String, CaseIterable, Identifiable {
         case dashboard = "Dashboard"
         case profiles = "Profiles"
+        case schedule = "Schedule"
         case sessions = "Sessions"
         case logs = "Logs"
         case curiosity = "Curiosity Inbox"
@@ -67,6 +73,7 @@ struct ContentView: View {
             switch self {
             case .dashboard: return "lock.shield"
             case .profiles: return "person.crop.rectangle.stack"
+            case .schedule: return "calendar"
             case .sessions: return "timer"
             case .logs: return "list.bullet.rectangle"
             case .curiosity: return "lightbulb"
@@ -109,6 +116,7 @@ struct ContentView: View {
                     switch selection ?? .dashboard {
                     case .dashboard: DashboardView()
                     case .profiles: ProfilesView()
+                    case .schedule: ScheduleEditorView()
                     case .sessions: SessionsView()
                     case .logs: LogsView()
                     case .curiosity: CuriosityView()
@@ -261,6 +269,12 @@ struct DashboardView: View {
                         Text("There is no stop, pause or shorten control while a strict session runs. The deadline is fixed.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        if let policy = status.breakPolicy,
+                           policy.mode == .reminderEvery,
+                           let startedAt = status.sessionStartedAt,
+                           let deadline = status.deadline {
+                            BreakReminderBox(startedAt: startedAt, deadline: deadline, policy: policy)
+                        }
                     } else {
                         Label("No active strict session", systemImage: "lock.open")
                             .font(.title2.bold())
@@ -346,37 +360,115 @@ struct DashboardView: View {
 
 struct ProfilesView: View {
     @EnvironmentObject private var model: AppModel
+    @State private var editorProfile: Profile?
+    @State private var editorIsNew = false
+    @State private var showEditor = false
+
+    private var sessionActive: Bool { model.status?.sessionActive ?? false }
+    private var editingDisabled: Bool { !model.daemonReachable || sessionActive }
 
     var body: some View {
-        if model.profiles.isEmpty {
-            Text("No profiles yet. Profiles can be created from the command-line client until the profile editor is finished. See TASKS.md.")
-                .foregroundStyle(.secondary)
-        }
-        ForEach(model.profiles) { profile in
-            GroupBox(profile.name) {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text(profile.strictness.displayName).font(.caption.bold())
-                        Spacer()
-                        Text("Temporary exceptions: \(profile.allowTemporaryExceptions ? "allowed" : "not allowed")").font(.caption)
-                    }
-                    Text("Website rules").font(.caption.bold())
-                    if profile.websiteRules.isEmpty {
-                        Text("Deny all websites (default deny).").font(.caption).foregroundStyle(.secondary)
-                    }
-                    ForEach(profile.websiteRules) { rule in
-                        Text("• \(rule.describe())").font(.caption).foregroundStyle(.secondary)
-                    }
-                    if profile.enforceApplicationAllowlist {
-                        Text("Application allowlist enforced").font(.caption.bold())
-                        ForEach(profile.applicationRules) { rule in
-                            Text("• \(rule.action == .allow ? "Allow" : "Block") \(rule.displayName) (\(rule.bundleIdentifier))")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Profiles").font(.title2.bold())
+                Spacer()
+                Button("New profile…") {
+                    editorProfile = Profile(name: "", defaultSessionMinutes: 45)
+                    editorIsNew = true
+                    showEditor = true
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .disabled(editingDisabled)
             }
+            if sessionActive {
+                Banner(text: "A strict session is active. Profiles, rules and schedules are locked until the deadline.", style: .info)
+            }
+            if model.profiles.isEmpty {
+                Text("No profiles yet. Create one with “New profile…”. A profile lists the websites and applications that are allowed during a strict session.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(model.profiles) { profile in
+                profileCard(profile)
+            }
+        }
+        .sheet(isPresented: $showEditor) {
+            if let profile = editorProfile {
+                ProfileEditorSheet(
+                    profile: profile,
+                    isNew: editorIsNew,
+                    onSave: { saved in
+                        model.saveProfile(saved)
+                        showEditor = false
+                    },
+                    onDelete: editorIsNew ? nil : {
+                        model.deleteProfile(profile)
+                        showEditor = false
+                    },
+                    onCancel: { showEditor = false }
+                )
+            }
+        }
+    }
+
+    private func profileCard(_ profile: Profile) -> some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text(profile.name).font(.headline)
+                    Text(profile.strictness.displayName).font(.caption.bold()).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Edit…") {
+                        editorProfile = profile
+                        editorIsNew = false
+                        showEditor = true
+                    }
+                    .disabled(editingDisabled)
+                }
+                websiteSummary(profile)
+                applicationSummary(profile)
+                breakSummary(profile)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder
+    private func websiteSummary(_ profile: Profile) -> some View {
+        Text("Website rules").font(.caption.bold())
+        if profile.websiteRules.isEmpty {
+            Text("Deny all websites (default deny).").font(.caption).foregroundStyle(.secondary)
+        }
+        ForEach(profile.websiteRules) { rule in
+            Text("• \(rule.describe())").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private func applicationSummary(_ profile: Profile) -> some View {
+        if profile.enforceApplicationAllowlist {
+            Text("Application allowlist enforced").font(.caption.bold())
+            if profile.applicationRules.isEmpty {
+                Text("No application rules: all applications are blocked during a session.").font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(profile.applicationRules) { rule in
+                Text("• \(rule.action == .allow ? "Allow" : "Block") \(rule.displayName) (\(rule.bundleIdentifier))")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func breakSummary(_ profile: Profile) -> some View {
+        if profile.breakPolicy.mode == .reminderEvery {
+            Text("Break reminder every \(profile.breakPolicy.intervalMinutes ?? 0) minute(s). A break never unlocks.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        if let env = profile.studyEnvironment {
+            Text("Study environment: \(env.name) — \(env.applicationBundleIdentifiers.count) application(s), \(env.localFilePaths.count) local file(s), \(env.lectureURLs.count) lecture URL(s).")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        if profile.allowTemporaryExceptions {
+            Text("Temporary exceptions are allowed during a strict session (exact host only; logged; never outlives the session).")
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 }
@@ -406,6 +498,10 @@ struct SessionsView: View {
                         minutes = profile.defaultSessionMinutes ?? 45
                     }
                     .disabled((model.status?.sessionActive ?? true) || !model.daemonReachable)
+                    Button("Open study environment") {
+                        model.openStudyEnvironment(profileID: profile.id)
+                    }
+                    .disabled(!model.daemonReachable)
                 }
             }
         }
@@ -463,13 +559,67 @@ struct LogsView: View {
 
 struct CuriosityView: View {
     @EnvironmentObject private var model: AppModel
+    @State private var search = ""
 
     var body: some View {
-        Text("Captured ideas: \(model.status?.curiosityCount ?? 0)")
-            .font(.headline)
-        Text("Use the capture bar below or the shortcut ⌥⌘I while this window is open. Capturing never opens a browser and never changes the session.")
-            .font(.caption)
-            .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Captured ideas: \(model.curiosityItems.count)").font(.headline)
+                Spacer()
+                TextField("Search ideas and tags", text: $search)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 220)
+                    .onSubmit { model.fetchCuriosity(search: search) }
+                Button("Search") { model.fetchCuriosity(search: search) }
+                Button("Show all") {
+                    search = ""
+                    model.fetchCuriosity(search: "")
+                }
+            }
+            Text("Use the capture bar below, or press ⌥⌘I from any application while FOCUS LOCK is running. Capturing never opens a browser and never changes the session. Review and delete ideas here, or export them with the command-line client.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if model.curiosityItems.isEmpty {
+                Text("No captured ideas match.").foregroundStyle(.secondary)
+            }
+            ForEach(model.curiosityItems) { item in
+                curiosityRow(item)
+            }
+        }
+    }
+
+    private func curiosityRow(_ item: CuriosityItem) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.text)
+                    Text(curiosityDetail(item))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                if !item.reviewed {
+                    Button("Mark reviewed") {
+                        model.setCuriosityReviewed(id: item.id, reviewed: true)
+                    }
+                }
+                Button("Delete", role: .destructive) {
+                    model.deleteCuriosity(id: item.id)
+                }
+            }
+            Divider()
+        }
+    }
+
+    private func curiosityDetail(_ item: CuriosityItem) -> String {
+        var parts: [String] = [
+            item.createdAt.formatted(date: .abbreviated, time: .shortened),
+            item.priority.rawValue,
+            item.reviewed ? "reviewed" : "new"
+        ]
+        if let profileName = item.profileName { parts.append("profile: \(profileName)") }
+        if !item.tags.isEmpty { parts.append("tags: " + item.tags.joined(separator: ", ")) }
+        return parts.joined(separator: " · ")
     }
 }
 
@@ -566,4 +716,30 @@ func formatRemaining(_ seconds: Double) -> String {
     let secs = total % 60
     if hours > 0 { return String(format: "%dh %02dm %02ds", hours, minutes, secs) }
     return String(format: "%02dm %02ds", minutes, secs)
+}
+
+/// Break reminder display for an active strict session. It only computes a
+/// reminder time from the frozen break policy; it has no control that can
+/// unlock the session.
+struct BreakReminderBox: View {
+    let startedAt: Date
+    let deadline: Date
+    let policy: BreakPolicy
+
+    var body: some View {
+        TimelineView(.periodic(from: Date(), by: 1)) { context in
+            let next = BreakReminder.nextReminder(startedAt: startedAt, deadline: deadline, policy: policy, now: context.date)
+            VStack(alignment: .leading, spacing: 2) {
+                if let next = next {
+                    Text("Next break reminder: \(next.formatted(date: .omitted, time: .shortened)) (in \(formatRemaining(next.timeIntervalSince(context.date))))")
+                        .font(.caption.bold())
+                } else {
+                    Text("No more break reminders before the deadline.").font(.caption.bold())
+                }
+                Text("A break reminder is only a prompt to rest. It never unlocks websites, applications or the timer.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
 }
