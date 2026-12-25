@@ -465,7 +465,7 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
         }
     }
 
-    func refresh(_ reply: @escaping (String?) -> Void) {
+    func refresh(reply: @escaping (String?) -> Void) {
         queue.async { [weak self] in
             guard let self = self else { reply("Daemon is shutting down."); return }
             do {
@@ -497,16 +497,23 @@ enum AdminAuthorization {
         defer { AuthorizationFree(auth, [.destroyRights]) }
         let rightName = "system.privilege.admin"
         let prompt = reason
-        let promptData = Data(prompt.utf8)
-        var item = AuthorizationItem(
-            name: rightName,
-            valueLength: promptData.count,
-            value: UnsafeMutableRawPointer(mutating: (prompt as NSString).utf8String),
-            flags: 0
-        )
-        var rights = AuthorizationRights(count: 1, items: &item)
         let flags: AuthorizationFlags = [.interactionAllowed, .extendRights, .preAuthorize]
-        let status = AuthorizationCopyRights(auth, &rights, nil, flags, nil)
+        // The C strings and the item must stay alive for the whole call.
+        var status: OSStatus = errAuthorizationDenied
+        rightName.withCString { rightPointer in
+            prompt.withCString { promptPointer in
+                var item = AuthorizationItem(
+                    name: rightPointer,
+                    valueLength: prompt.utf8.count,
+                    value: UnsafeMutableRawPointer(mutating: promptPointer),
+                    flags: 0
+                )
+                withUnsafeMutablePointer(to: &item) { itemPointer in
+                    var rights = AuthorizationRights(count: 1, items: itemPointer)
+                    status = AuthorizationCopyRights(auth, &rights, nil, flags, nil)
+                }
+            }
+        }
         return status == errAuthorizationSuccess
     }
 }
