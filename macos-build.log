@@ -1,0 +1,400 @@
+Building for debugging...
+[0/29] Write focuslock-cli-entitlement.plist
+[0/29] Write sources
+[2/29] Write FocusLockFilter-entitlement.plist
+[2/29] Write FocusLockDaemon-entitlement.plist
+[2/29] Write FocusLockDNSProxy-entitlement.plist
+[2/29] Write sources
+[11/29] Write FocusLockApp-entitlement.plist
+[12/29] Write swift-version--79AA4F9932D1E87A.txt
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:33653:23: warning: ambiguous expansion of macro 'MAX' [-Wambiguous-macro]
+ 33653 |         szBufNeeded = MAX(e2,0)+(i64)precision+(i64)width+10;
+       |                       ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:218:9: note: expanding this definition of 'MAX'
+  218 | #define MAX(a, b) (((a)>(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16094:10: note: other definition of 'MAX'
+ 16094 | # define MAX(A,B) ((A)>(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:69760:19: warning: ambiguous expansion of macro 'MIN' [-Wambiguous-macro]
+ 69760 |       u32 iLast = MIN(iLastFrame, HASHTABLE_NPAGE_ONE+iPg*HASHTABLE_NPAGE);
+       |                   ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:215:9: note: expanding this definition of 'MIN'
+  215 | #define MIN(a, b) (((a)<(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16091:10: note: other definition of 'MIN'
+ 16091 | # define MIN(A,B) ((A)<(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:76042:32: warning: ambiguous expansion of macro 'MIN' [-Wambiguous-macro]
+ 76042 |     rc = defragmentPage(pPage, MIN(4, pPage->nFree - (2+nByte)));
+       |                                ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:215:9: note: expanding this definition of 'MIN'
+  215 | #define MIN(a, b) (((a)<(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16091:10: note: other definition of 'MIN'
+ 16091 | # define MIN(A,B) ((A)<(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:76761:43: warning: ambiguous expansion of macro 'MAX' [-Wambiguous-macro]
+ 76761 |       char *zFullPathname = sqlite3Malloc(MAX(nFullPathname,nFilename));
+       |                                           ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:218:9: note: expanding this definition of 'MAX'
+  218 | #define MAX(a, b) (((a)>(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16094:10: note: other definition of 'MAX'
+ 16094 | # define MAX(A,B) ((A)>(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:79590:11: warning: ambiguous expansion of macro 'MAX' [-Wambiguous-macro]
+ 79590 |     amt = MAX(0, (int)(pCur->pPage->aDataEnd - pCur->info.pPayload));
+       |           ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:218:9: note: expanding this definition of 'MAX'
+  218 | #define MAX(a, b) (((a)>(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16094:10: note: other definition of 'MAX'
+ 16094 | # define MAX(A,B) ((A)>(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:82093:16: warning: ambiguous expansion of macro 'MIN' [-Wambiguous-macro]
+ 82093 |     int nAdd = MIN(nNew,iOld-iNew);
+       |                ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:215:9: note: expanding this definition of 'MIN'
+  215 | #define MIN(a, b) (((a)<(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16091:10: note: other definition of 'MIN'
+ 16091 | # define MIN(A,B) ((A)<(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:83970:23: warning: ambiguous expansion of macro 'MIN' [-Wambiguous-macro]
+ 83970 |           int nCopy = MIN(nOut, nIn);
+       |                       ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:215:9: note: expanding this definition of 'MIN'
+  215 | #define MIN(a, b) (((a)<(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16091:10: note: other definition of 'MIN'
+ 16091 | # define MIN(A,B) ((A)<(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:84004:18: warning: ambiguous expansion of macro 'MIN' [-Wambiguous-macro]
+ 84004 |           nOut = MIN(pBt->usableSize - 4, nRem);
+       |                  ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:215:9: note: expanding this definition of 'MIN'
+  215 | #define MIN(a, b) (((a)<(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16091:10: note: other definition of 'MIN'
+ 16091 | # define MIN(A,B) ((A)<(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:86079:21: warning: ambiguous expansion of macro 'MIN' [-Wambiguous-macro]
+ 86079 |   const int nCopy = MIN(nSrcPgsz, nDestPgsz);
+       |                     ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:215:9: note: expanding this definition of 'MIN'
+  215 | #define MIN(a, b) (((a)<(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16091:10: note: other definition of 'MIN'
+ 16091 | # define MIN(A,B) ((A)<(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:86366:18: warning: ambiguous expansion of macro 'MIN' [-Wambiguous-macro]
+ 86366 |           iEnd = MIN(PENDING_BYTE + pgszDest, iSize);
+       |                  ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:215:9: note: expanding this definition of 'MIN'
+  215 | #define MIN(a, b) (((a)<(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16091:10: note: other definition of 'MIN'
+ 16091 | # define MIN(A,B) ((A)<(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:88016:49: warning: ambiguous expansion of macro 'MAX' [-Wambiguous-macro]
+ 88016 |     if( sqlite3VdbeMemClearAndResize(pMem, (int)MAX(nAlloc,32)) ){
+       |                                                 ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:218:9: note: expanding this definition of 'MAX'
+  218 | #define MAX(a, b) (((a)>(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16094:10: note: other definition of 'MAX'
+ 16094 | # define MAX(A,B) ((A)>(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:88105:49: warning: ambiguous expansion of macro 'MAX' [-Wambiguous-macro]
+ 88105 |     if( sqlite3VdbeMemClearAndResize(pMem, (int)MAX(nAlloc,32)) ){
+       |                                                 ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:218:9: note: expanding this definition of 'MAX'
+  218 | #define MAX(a, b) (((a)>(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16094:10: note: other definition of 'MAX'
+ 16094 | # define MAX(A,B) ((A)>(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:93873:22: warning: ambiguous expansion of macro 'MIN' [-Wambiguous-macro]
+ 93873 |           int nCmp = MIN(mem1.n, pRhs->n);
+       |                      ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:215:9: note: expanding this definition of 'MIN'
+  215 | #define MIN(a, b) (((a)<(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16091:10: note: other definition of 'MIN'
+ 16091 | # define MIN(A,B) ((A)<(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:93901:22: warning: ambiguous expansion of macro 'MIN' [-Wambiguous-macro]
+ 93901 |           int nCmp = MIN(nStr, pRhs->n);
+       |                      ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:215:9: note: expanding this definition of 'MIN'
+  215 | #define MIN(a, b) (((a)<(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16091:10: note: other definition of 'MIN'
+ 16091 | # define MIN(A,B) ((A)<(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:94086:12: warning: ambiguous expansion of macro 'MIN' [-Wambiguous-macro]
+ 94086 |     nCmp = MIN( pPKey2->n, nStr );
+       |            ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:215:9: note: expanding this definition of 'MIN'
+  215 | #define MIN(a, b) (((a)<(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16091:10: note: other definition of 'MIN'
+ 16091 | # define MIN(A,B) ((A)<(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:94618:16: warning: ambiguous expansion of macro 'MIN' [-Wambiguous-macro]
+ 94618 |   for(ii=0; ii<MIN(pIdx->nColumn, BMS); ii++){
+       |                ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:215:9: note: expanding this definition of 'MIN'
+  215 | #define MIN(a, b) (((a)<(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16091:10: note: other definition of 'MIN'
+ 16091 | # define MIN(A,B) ((A)<(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:97786:19: warning: ambiguous expansion of macro 'MAX' [-Wambiguous-macro]
+ 97786 |       nextIndex = MAX(idx + 1, nextIndex);
+       |                   ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:218:9: note: expanding this definition of 'MAX'
+  218 | #define MAX(a, b) (((a)>(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16094:10: note: other definition of 'MAX'
+ 16094 | # define MAX(A,B) ((A)>(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:98668:26: warning: ambiguous expansion of macro 'MIN' [-Wambiguous-macro]
+ 98668 |         memcpy(&x, p->z, MIN(n, (int)sizeof(x)));
+       |                          ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:215:9: note: expanding this definition of 'MIN'
+  215 | #define MIN(a, b) (((a)<(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16091:10: note: other definition of 'MIN'
+ 16091 | # define MIN(A,B) ((A)<(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:108870:28: warning: ambiguous expansion of macro 'MAX' [-Wambiguous-macro]
+ 108870 |       sqlite3_int64 nNew = MAX(128, 2*(sqlite3_int64)p->nAlloc);
+        |                            ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:218:9: note: expanding this definition of 'MAX'
+  218 | #define MAX(a, b) (((a)>(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16094:10: note: other definition of 'MAX'
+ 16094 | # define MAX(A,B) ((A)>(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:109151:25: warning: ambiguous expansion of macro 'MIN' [-Wambiguous-macro]
+ 109151 |   res = memcmp(v1, v2, (MIN(n1, n2) - 13)/2);
+        |                         ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:215:9: note: expanding this definition of 'MIN'
+  215 | #define MIN(a, b) (((a)<(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16091:10: note: other definition of 'MIN'
+ 16091 | # define MIN(A,B) ((A)<(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:109491:17: warning: ambiguous expansion of macro 'MIN' [-Wambiguous-macro]
+ 109491 |       mxCache = MIN(mxCache, SQLITE_MAX_PMASZ);
+        |                 ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:215:9: note: expanding this definition of 'MIN'
+  215 | #define MIN(a, b) (((a)<(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16091:10: note: other definition of 'MIN'
+ 16091 | # define MIN(A,B) ((A)<(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:109492:28: warning: ambiguous expansion of macro 'MAX' [-Wambiguous-macro]
+ 109492 |       pSorter->mxPmaSize = MAX(pSorter->mnPmaSize, (int)mxCache);
+        |                            ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:218:9: note: expanding this definition of 'MAX'
+  218 | #define MAX(a, b) (((a)>(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16094:10: note: other definition of 'MAX'
+ 16094 | # define MAX(A,B) ((A)>(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:110511:19: warning: ambiguous expansion of macro 'MAX' [-Wambiguous-macro]
+ 110511 |     pIncr->mxSz = MAX(pTask->pSorter->mxKeysize+9,pTask->pSorter->mxPmaSize/2);
+        |                   ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:218:9: note: expanding this definition of 'MAX'
+  218 | #define MAX(a, b) (((a)>(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16094:10: note: other definition of 'MAX'
+ 16094 | # define MAX(A,B) ((A)>(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:110965:21: warning: ambiguous expansion of macro 'MIN' [-Wambiguous-macro]
+ 110965 |           nReader = MIN(pTask->nPMA - i, SORTER_MAX_MERGE_COUNT);
+        |                     ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:215:9: note: expanding this definition of 'MIN'
+  215 | #define MIN(a, b) (((a)<(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16091:10: note: other definition of 'MIN'
+ 16091 | # define MIN(A,B) ((A)<(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:111871:17: warning: ambiguous expansion of macro 'MIN' [-Wambiguous-macro]
+ 111871 |     int nCopy = MIN(nRead, (p->nChunkSize - iChunkOffset));
+        |                 ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:215:9: note: expanding this definition of 'MIN'
+  215 | #define MIN(a, b) (((a)<(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16091:10: note: other definition of 'MIN'
+ 16091 | # define MIN(A,B) ((A)<(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:111978:22: warning: ambiguous expansion of macro 'MIN' [-Wambiguous-macro]
+ 111978 |         int iSpace = MIN(nWrite, p->nChunkSize - iChunkOffset);
+        |                      ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:215:9: note: expanding this definition of 'MIN'
+  215 | #define MIN(a, b) (((a)<(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16091:10: note: other definition of 'MIN'
+ 16091 | # define MIN(A,B) ((A)<(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:112192:10: warning: ambiguous expansion of macro 'MAX' [-Wambiguous-macro]
+ 112192 |   return MAX(pVfs->szOsFile, (int)sizeof(MemJournal));
+        |          ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:218:9: note: expanding this definition of 'MAX'
+  218 | #define MAX(a, b) (((a)>(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16094:10: note: other definition of 'MAX'
+ 16094 | # define MAX(A,B) ((A)>(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:127573:18: warning: ambiguous expansion of macro 'MAX' [-Wambiguous-macro]
+ 127573 |   pParse->nTab = MAX(pParse->nTab, iTab);
+        |                  ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:218:9: note: expanding this definition of 'MAX'
+  218 | #define MAX(a, b) (((a)>(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16094:10: note: other definition of 'MAX'
+ 16094 | # define MAX(A,B) ((A)>(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:134172:15: warning: ambiguous expansion of macro 'MIN' [-Wambiguous-macro]
+ 134172 |   int nCopy = MIN(ArraySize(aVal), pIdx->nKeyCol);
+        |               ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:215:9: note: expanding this definition of 'MIN'
+  215 | #define MIN(a, b) (((a)<(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16091:10: note: other definition of 'MIN'
+ 16091 | # define MIN(A,B) ((A)<(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:170476:19: warning: ambiguous expansion of macro 'MAX' [-Wambiguous-macro]
+ 170476 |       nExtraReg = MAX(nExtraReg, pLoop->u.btree.nBtm);
+        |                   ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:218:9: note: expanding this definition of 'MAX'
+  218 | #define MAX(a, b) (((a)>(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16094:10: note: other definition of 'MAX'
+ 16094 | # define MAX(A,B) ((A)>(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:170483:19: warning: ambiguous expansion of macro 'MAX' [-Wambiguous-macro]
+ 170483 |       nExtraReg = MAX(nExtraReg, pLoop->u.btree.nTop);
+        |                   ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:218:9: note: expanding this definition of 'MAX'
+  218 | #define MAX(a, b) (((a)>(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16094:10: note: other definition of 'MAX'
+ 16094 | # define MAX(A,B) ((A)>(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:174839:14: warning: ambiguous expansion of macro 'MIN' [-Wambiguous-macro]
+ 174839 |   mxBitCol = MIN(BMS-1,pTable->nCol);
+        |              ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:215:9: note: expanding this definition of 'MIN'
+  215 | #define MIN(a, b) (((a)<(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16091:10: note: other definition of 'MIN'
+ 16091 | # define MIN(A,B) ((A)<(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:176448:25: warning: ambiguous expansion of macro 'MIN' [-Wambiguous-macro]
+ 176448 |       pTemplate->rRun = MIN(p->rRun, pTemplate->rRun);
+        |                         ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:215:9: note: expanding this definition of 'MIN'
+  215 | #define MIN(a, b) (((a)<(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16091:10: note: other definition of 'MIN'
+ 16091 | # define MIN(A,B) ((A)<(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:176449:25: warning: ambiguous expansion of macro 'MIN' [-Wambiguous-macro]
+ 176449 |       pTemplate->nOut = MIN(p->nOut - 1, pTemplate->nOut);
+        |                         ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:215:9: note: expanding this definition of 'MIN'
+  215 | #define MIN(a, b) (((a)<(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16091:10: note: other definition of 'MIN'
+ 16091 | # define MIN(A,B) ((A)<(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:176457:25: warning: ambiguous expansion of macro 'MAX' [-Wambiguous-macro]
+ 176457 |       pTemplate->rRun = MAX(p->rRun, pTemplate->rRun);
+        |                         ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:218:9: note: expanding this definition of 'MAX'
+  218 | #define MAX(a, b) (((a)>(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16094:10: note: other definition of 'MAX'
+ 16094 | # define MAX(A,B) ((A)>(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:176458:25: warning: ambiguous expansion of macro 'MAX' [-Wambiguous-macro]
+ 176458 |       pTemplate->nOut = MAX(p->nOut + 1, pTemplate->nOut);
+        |                         ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:218:9: note: expanding this definition of 'MAX'
+  218 | #define MAX(a, b) (((a)>(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16094:10: note: other definition of 'MAX'
+ 16094 | # define MAX(A,B) ((A)>(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:176896:10: warning: ambiguous expansion of macro 'MIN' [-Wambiguous-macro]
+ 176896 |   nCmp = MIN(nCmp, (pIdx->nColumn - nEq));
+        |          ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:215:9: note: expanding this definition of 'MIN'
+  215 | #define MIN(a, b) (((a)<(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16091:10: note: other definition of 'MIN'
+ 16091 | # define MIN(A,B) ((A)<(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:179772:19: warning: ambiguous expansion of macro 'MIN' [-Wambiguous-macro]
+ 179772 |   aFrom[0].nRow = MIN(pParse->nQueryLoop, Tuning(48,27));
+        |                   ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:215:9: note: expanding this definition of 'MIN'
+  215 | #define MIN(a, b) (((a)<(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16091:10: note: other definition of 'MIN'
+ 16091 | # define MIN(A,B) ((A)<(B)?(A):(B))
+       |          ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:183861:12: warning: ambiguous expansion of macro 'MAX' [-Wambiguous-macro]
+ 183861 |     nArg = MAX(nArg, windowArgCount(pWin));
+        |            ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.5.sdk/usr/include/sys/param.h:218:9: note: expanding this definition of 'MAX'
+  218 | #define MAX(a, b) (((a)>(b))?(a):(b))
+      |         ^
+/Users/runner/work/Focus-Lock/Focus-Lock/Vendor/SQLite/sqlite3.c:16094:10: note: other definition of 'MAX'
+ 16094 | # define MAX(A,B) ((A)>(B)?(A):(B))
+       |          ^
+39 warnings generated.
+[13/29] Compiling CSQLite sqlite3.c
+[15/38] Emitting module FocusLockCore
+[16/42] Compiling FocusLockCore ExtensionSupport.swift
+[17/42] Compiling FocusLockCore Health.swift
+[18/42] Compiling FocusLockCore LogModels.swift
+[19/42] Compiling FocusLockCore Models.swift
+[20/42] Compiling FocusLockCore Clock.swift
+[21/42] Compiling FocusLockCore Curiosity.swift
+[22/42] Compiling FocusLockCore DependencyDiscovery.swift
+[23/42] Compiling FocusLockCore DomainRules.swift
+[24/42] Compiling FocusLockCore Scheduler.swift
+[25/42] Compiling FocusLockCore Service.swift
+[26/42] Compiling FocusLockCore SessionEngine.swift
+[27/42] Compiling FocusLockCore Store.swift
+[28/46] Emitting module FocusLockXPC
+[29/46] Compiling FocusLockXPC FocusLockXPC.swift
+[30/52] Emitting module FocusLockCLI
+[31/52] Compiling FocusLockCLI main.swift
+[32/52] Compiling FocusLockFilter main.swift
+[33/52] Emitting module FocusLockFilter
+[34/52] Compiling FocusLockFilter FilterDataProvider.swift
+[35/59] Compiling FocusLockDNSProxy main.swift
+[36/59] Emitting module FocusLockDNSProxy
+[37/59] Compiling FocusLockDNSProxy DNSProxyProvider.swift
+/Users/runner/work/Focus-Lock/Focus-Lock/Platforms/macOS/DNSProxy/DNSProxyProvider.swift:68:22: error: value of type 'NEAppProxyUDPFlow' has no member 'closeWrite'
+ 66 |             guard let self = self, let flow = flow else { return }
+ 67 |             if error != nil {
+ 68 |                 flow.closeWrite(withCompletionHandler: nil)
+    |                      `- error: value of type 'NEAppProxyUDPFlow' has no member 'closeWrite'
+ 69 |                 return
+ 70 |             }
+
+/Users/runner/work/Focus-Lock/Focus-Lock/Platforms/macOS/DNSProxy/DNSProxyProvider.swift:68:56: error: 'nil' requires a contextual type
+ 66 |             guard let self = self, let flow = flow else { return }
+ 67 |             if error != nil {
+ 68 |                 flow.closeWrite(withCompletionHandler: nil)
+    |                                                        `- error: 'nil' requires a contextual type
+ 69 |                 return
+ 70 |             }
