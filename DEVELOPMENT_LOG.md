@@ -319,3 +319,63 @@ and write heartbeats/decision records).
 - Not implemented: in-app holiday/override editing (CLI/core only), system
   notifications for break reminders, an update mechanism (design only), CI on
   arm64 macOS runners (Intel runner used).
+
+## 2026-12-25 — In-app holidays, one-off overrides and dependency suggestions
+
+### What changed
+
+- XPC protocol (`Platforms/macOS/Shared/FocusLockXPC.swift`): added
+  `fetchHolidays`, `saveHoliday`, `deleteHoliday`, `fetchScheduleOverrides`,
+  `saveScheduleOverride`, `deleteScheduleOverride`, `fetchDependencySuggestions`,
+  `approveDependency`, `rejectDependency`.
+- Daemon (`Platforms/macOS/Daemon/DaemonService.swift`): implemented the new
+  methods on its queue. Edits call `FocusLockService` (`saveHoliday`,
+  `deleteHoliday`, `saveScheduleOverride`, `deleteScheduleOverride`,
+  `approveDependency`, `rejectDependency`), so the strict-session guards live
+  in the core. Approving a dependency adds an exact allow rule to the profile
+  and is refused during a strict session; rejecting never weakens enforcement.
+  Unknown status filters return an error instead of a silent empty list.
+- App model (`Platforms/macOS/App/AppModel.swift`): published `holidays`,
+  `scheduleOverrides`, `dependencySuggestions`; fetch on refresh; save/delete
+  with success or error messages.
+- App UI:
+  - `ScheduleEditorView.swift`: holiday editor (name, start, end) and one-off
+    override editor (kind skip or profile, profile picker, strictness,
+    priority, start, end), with saved lists and delete. End must be after
+    start. Locked during a strict session or when the daemon is unreachable.
+  - `FocusLockApp.swift`: new sidebar item **Dependencies** and
+    `DependencySuggestionsView` (status, profile, confidence, related allowed
+    domain, blocked count, apps, explanation; Approve disabled during a
+    strict session and when the daemon is unreachable; Reject always enabled
+    while reachable).
+  - `SetupWizardView.swift`: next steps mention holidays/overrides in Schedule
+    and the Dependencies view for approvals.
+- Core tests (`Tests/FocusLockCoreTests/ServiceTests.swift`):
+  - `testStrictSessionRejectsAllPolicyAndControlChanges` now also asserts that
+    `deleteHoliday` and `deleteScheduleOverride` are refused during a strict
+    session (saved holidays/overrides are created before the session).
+  - New `testEditorPayloadsRoundTripWithDaemonDateStrategy`: `Holiday`,
+    `ScheduleOverride` (profile and skip kinds) and `DependencySuggestion`
+    survive a JSON encode/decode round trip with `.secondsSince1970` (the
+    daemon's strategy). This guards the new XPC payloads at core level.
+- Docs: ARCHITECTURE.md §15/§16, Platforms/macOS/README.md,
+  docs/RELEASE_NOTES.md, docs/TROUBLESHOOTING.md, TASKS.md, ROADMAP.md.
+
+### Checks run
+
+- Linux (Swift 6.1): `swift build` — pass; `swift test` — **90 tests,
+  0 failures** (one new test added).
+- `swiftc -parse` on the edited macOS files (`FocusLockXPC.swift`,
+  `DaemonService.swift`, `AppModel.swift`, `ScheduleEditorView.swift`,
+  `FocusLockApp.swift`): pass (parse only; not a type check).
+- macOS CI result for this change: recorded in the next entry.
+
+### Not verified / not done
+
+- Nothing new was run on a Mac. The macOS targets still compile only in the
+  GitHub Actions macOS job until this change passes there.
+- Remaining product gaps (unchanged): system notifications for break
+  reminders (in-window reminders only, by design), in-app updater (manual
+  update design only), Endpoint Security launch prevention (needs the
+  Apple-granted entitlement), signed/notarized build and all hardware tests
+  (no Mac, no Apple Developer account).

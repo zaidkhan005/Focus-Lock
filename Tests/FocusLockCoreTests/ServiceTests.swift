@@ -49,6 +49,10 @@ final class ServiceTests: XCTestCase {
     func testStrictSessionRejectsAllPolicyAndControlChanges() throws {
         let (service, clock, _) = try makeService()
         let profile = try makeProfile(service)
+        let holiday = Holiday(name: "h", start: clock.wallNow().addingTimeInterval(86_400), end: clock.wallNow().addingTimeInterval(90_000))
+        try service.saveHoliday(holiday)
+        let scheduleOverride = ScheduleOverride(name: "o", start: clock.wallNow().addingTimeInterval(86_400), end: clock.wallNow().addingTimeInterval(90_000), kind: .skip)
+        try service.saveScheduleOverride(scheduleOverride)
         let session = try service.startSession(profileID: profile.id, duration: 3600)
         XCTAssertEqual(session.state, .active)
 
@@ -67,7 +71,9 @@ final class ServiceTests: XCTestCase {
         XCTAssertThrowsError(try service.saveDomainGroup(DomainGroup(name: "g")))
         XCTAssertThrowsError(try service.saveScheduleRule(ScheduleRule(name: "r", profileID: profile.id, weekdays: [.monday], start: LocalTime(hour: 9, minute: 0), durationMinutes: 30)))
         XCTAssertThrowsError(try service.saveHoliday(Holiday(name: "h", start: clock.wallNow(), end: clock.wallNow().addingTimeInterval(3600))))
+        XCTAssertThrowsError(try service.deleteHoliday(id: holiday.id))
         XCTAssertThrowsError(try service.saveScheduleOverride(ScheduleOverride(name: "o", start: clock.wallNow(), end: clock.wallNow().addingTimeInterval(3600), kind: .skip)))
+        XCTAssertThrowsError(try service.deleteScheduleOverride(id: scheduleOverride.id))
         XCTAssertThrowsError(try service.startSession(profileID: profile.id, duration: 600))
         XCTAssertThrowsError(try service.requestStopSession())
         XCTAssertThrowsError(try service.requestPauseSession())
@@ -450,6 +456,55 @@ final class ServiceTests: XCTestCase {
                 return
             }
         }
+    }
+
+    /// The app and the daemon exchange profiles, schedule rules, holidays,
+    /// overrides, dependency suggestions and curiosity items as JSON with
+    /// `.secondsSince1970` dates. Each editor payload must survive that round
+    /// trip unchanged.
+    func testEditorPayloadsRoundTripWithDaemonDateStrategy() throws {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .secondsSince1970
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+
+        let holiday = Holiday(name: "Winter break", start: utc("2026-12-24T00:00:00Z"), end: utc("2027-01-02T00:00:00Z"))
+        XCTAssertEqual(try decoder.decode(Holiday.self, from: try encoder.encode(holiday)), holiday)
+
+        let override = ScheduleOverride(
+            name: "Exam week",
+            start: utc("2026-12-20T09:00:00Z"),
+            end: utc("2026-12-20T11:00:00Z"),
+            kind: .profile,
+            profileID: UUID(),
+            strictness: .maximumLock,
+            priority: 200
+        )
+        XCTAssertEqual(try decoder.decode(ScheduleOverride.self, from: try encoder.encode(override)), override)
+
+        let skipOverride = ScheduleOverride(
+            name: "Trip",
+            start: utc("2026-12-28T00:00:00Z"),
+            end: utc("2026-12-29T00:00:00Z"),
+            kind: .skip
+        )
+        XCTAssertEqual(try decoder.decode(ScheduleOverride.self, from: try encoder.encode(skipOverride)), skipOverride)
+
+        let suggestion = DependencySuggestion(
+            host: "cdn.lectures.example.com",
+            profileID: UUID(),
+            sessionID: UUID(),
+            firstSeen: utc("2026-12-20T09:00:00Z"),
+            lastSeen: utc("2026-12-20T09:05:00Z"),
+            blockedCount: 3,
+            sourceApplications: ["com.apple.Safari"],
+            relatedAllowedDomain: "lectures.example.com",
+            confidence: .likely,
+            explanation: "May be needed by lectures.example.com. Still blocked until you approve."
+        )
+        let decodedSuggestion = try decoder.decode(DependencySuggestion.self, from: try encoder.encode(suggestion))
+        XCTAssertEqual(decodedSuggestion, suggestion)
+        XCTAssertEqual(decodedSuggestion.status, .pending)
     }
 
     func testRestartGapThatConsumesSessionIsLoggedAsPossibleClockAnomaly() throws {

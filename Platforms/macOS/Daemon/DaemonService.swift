@@ -565,6 +565,127 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
         }
     }
 
+    func fetchHolidays(_ reply: @escaping (Data?, String?) -> Void) {
+        queue.async { [weak self] in
+            guard let self = self else { reply(nil, "Daemon is shutting down."); return }
+            do {
+                reply(try self.encoder.encode(try self.service.store.allHolidays()), nil)
+            } catch {
+                reply(nil, error.localizedDescription)
+            }
+        }
+    }
+
+    func saveHoliday(_ holidayData: Data, reply: @escaping (String?) -> Void) {
+        queue.async { [weak self] in
+            guard let self = self else { reply("Daemon is shutting down."); return }
+            do {
+                let holiday = try self.decoder.decode(Holiday.self, from: holidayData)
+                try self.service.saveHoliday(holiday)
+                reply(nil)
+            } catch {
+                reply(error.localizedDescription)
+            }
+        }
+    }
+
+    func deleteHoliday(id: String, reply: @escaping (String?) -> Void) {
+        queue.async { [weak self] in
+            guard let self = self else { reply("Daemon is shutting down."); return }
+            guard let uuid = UUID(uuidString: id) else { reply("Invalid holiday id."); return }
+            do {
+                try self.service.deleteHoliday(id: uuid)
+                reply(nil)
+            } catch {
+                reply(error.localizedDescription)
+            }
+        }
+    }
+
+    func fetchScheduleOverrides(_ reply: @escaping (Data?, String?) -> Void) {
+        queue.async { [weak self] in
+            guard let self = self else { reply(nil, "Daemon is shutting down."); return }
+            do {
+                reply(try self.encoder.encode(try self.service.store.allScheduleOverrides()), nil)
+            } catch {
+                reply(nil, error.localizedDescription)
+            }
+        }
+    }
+
+    func saveScheduleOverride(_ overrideData: Data, reply: @escaping (String?) -> Void) {
+        queue.async { [weak self] in
+            guard let self = self else { reply("Daemon is shutting down."); return }
+            do {
+                let override = try self.decoder.decode(ScheduleOverride.self, from: overrideData)
+                try self.service.saveScheduleOverride(override)
+                reply(nil)
+            } catch {
+                reply(error.localizedDescription)
+            }
+        }
+    }
+
+    func deleteScheduleOverride(id: String, reply: @escaping (String?) -> Void) {
+        queue.async { [weak self] in
+            guard let self = self else { reply("Daemon is shutting down."); return }
+            guard let uuid = UUID(uuidString: id) else { reply("Invalid schedule override id."); return }
+            do {
+                try self.service.deleteScheduleOverride(id: uuid)
+                reply(nil)
+            } catch {
+                reply(error.localizedDescription)
+            }
+        }
+    }
+
+    func fetchDependencySuggestions(_ status: String, reply: @escaping (Data?, String?) -> Void) {
+        queue.async { [weak self] in
+            guard let self = self else { reply(nil, "Daemon is shutting down."); return }
+            do {
+                let trimmed = status.trimmingCharacters(in: .whitespacesAndNewlines)
+                let parsed: DependencyStatus?
+                if trimmed.isEmpty {
+                    parsed = nil
+                } else if let value = DependencyStatus(rawValue: trimmed) {
+                    parsed = value
+                } else {
+                    reply(nil, "Unknown dependency status: \(trimmed)")
+                    return
+                }
+                reply(try self.encoder.encode(try self.service.dependencySuggestions(status: parsed)), nil)
+            } catch {
+                reply(nil, error.localizedDescription)
+            }
+        }
+    }
+
+    func approveDependency(id: String, reply: @escaping (String?) -> Void) {
+        queue.async { [weak self] in
+            guard let self = self else { reply("Daemon is shutting down."); return }
+            guard let uuid = UUID(uuidString: id) else { reply("Invalid dependency suggestion id."); return }
+            do {
+                _ = try self.service.approveDependency(id: uuid)
+                reply(nil)
+            } catch {
+                reply(error.localizedDescription)
+            }
+        }
+    }
+
+    func rejectDependency(id: String, reply: @escaping (String?) -> Void) {
+        queue.async { [weak self] in
+            guard let self = self else { reply("Daemon is shutting down."); return }
+            guard let uuid = UUID(uuidString: id) else { reply("Invalid dependency suggestion id."); return }
+            do {
+                _ = try self.service.rejectDependency(id: uuid)
+                reply(nil)
+            } catch {
+                reply(error.localizedDescription)
+            }
+        }
+    }
+
     func fetchCuriosity(_ search: String, reply: @escaping (Data?, String?) -> Void) {
         queue.async { [weak self] in
             guard let self = self else { reply(nil, "Daemon is shutting down."); return }

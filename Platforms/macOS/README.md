@@ -11,7 +11,7 @@ tracked in TASKS.md.
 | `Daemon/` | `FocusLockDaemon` | Root LaunchDaemon: owns SQLite DB, session loop, schedule, policy file, decision-log drain, application termination, health checks, administrator-authorized emergency recovery |
 | `Filter/` | `FocusLockFilter` | Network Extension content filter (`NEFilterDataProvider`) system extension |
 | `DNSProxy/` | `FocusLockDNSProxy` | Network Extension DNS proxy (`NEDNSProxyProvider`) system extension |
-| `App/` | `FocusLockApp` | Unprivileged SwiftUI client: dashboard, profile/rule/schedule editors, sessions with study launcher, curiosity inbox, global ⌥⌘I hotkey, break reminders, setup wizard, extension activation controller, diagnostics |
+| `App/` | `FocusLockApp` | Unprivileged SwiftUI client: dashboard, profile/rule/schedule editors (incl. holidays and one-off overrides), dependency suggestions, sessions with study launcher, curiosity inbox, global ⌥⌘I hotkey, break reminders, setup wizard, extension activation controller, diagnostics |
 | `Config/` | — | Info.plist, entitlements and LaunchDaemon plist templates |
 
 Status:
@@ -36,8 +36,11 @@ Known gaps:
 
 - Runtime behaviour is untested: extension activation, filter and DNS proxy,
   daemon, XPC caller check, hotkey and the app UI have not been run on a Mac.
-- Holidays and one-off schedule overrides are CLI-only. Study environments
-  are edited in the profile editor and opened from Sessions.
+- Holidays and one-off schedule overrides are edited in the Schedule view;
+  dependency suggestions are reviewed in the Dependencies view. Both use
+  daemon XPC methods that call `FocusLockService`, so the strict-session
+  guards live in the core. Study environments are edited in the profile
+  editor and opened from Sessions.
 - No signed or notarized build yet; scripts are written but not run on a Mac.
 
 See `../../docs/BUILDING_MACOS.md`, `../../docs/INSTALL.md` and

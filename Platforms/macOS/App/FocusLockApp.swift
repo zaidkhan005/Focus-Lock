@@ -61,6 +61,7 @@ struct ContentView: View {
         case dashboard = "Dashboard"
         case profiles = "Profiles"
         case schedule = "Schedule"
+        case dependencies = "Dependencies"
         case sessions = "Sessions"
         case logs = "Logs"
         case curiosity = "Curiosity Inbox"
@@ -74,6 +75,7 @@ struct ContentView: View {
             case .dashboard: return "lock.shield"
             case .profiles: return "person.crop.rectangle.stack"
             case .schedule: return "calendar"
+            case .dependencies: return "puzzlepiece.extension"
             case .sessions: return "timer"
             case .logs: return "list.bullet.rectangle"
             case .curiosity: return "lightbulb"
@@ -117,6 +119,7 @@ struct ContentView: View {
                     case .dashboard: DashboardView()
                     case .profiles: ProfilesView()
                     case .schedule: ScheduleEditorView()
+                    case .dependencies: DependencySuggestionsView()
                     case .sessions: SessionsView()
                     case .logs: LogsView()
                     case .curiosity: CuriosityView()
@@ -469,6 +472,94 @@ struct ProfilesView: View {
         if profile.allowTemporaryExceptions {
             Text("Temporary exceptions are allowed during a strict session (exact host only; logged; never outlives the session).")
                 .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+// MARK: - Dependency suggestions
+
+/// Lists domains that were blocked while a strict session was active and that
+/// may be needed by an allowed website. Nothing is allowed automatically.
+/// Approval adds an exact allow rule to the profile and is refused by the
+/// daemon during an active strict session.
+struct DependencySuggestionsView: View {
+    @EnvironmentObject private var model: AppModel
+
+    private var sessionActive: Bool { model.status?.sessionActive ?? false }
+    private var approvingDisabled: Bool { !model.daemonReachable || sessionActive }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Dependency suggestions").font(.title2.bold())
+            Text("When a strict session blocks a domain that may be needed by an allowed website, FOCUS LOCK suggests it here. Nothing is allowed automatically. Approve only domains you recognise.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if sessionActive {
+                Banner(text: "A strict session is active. Approving a dependency is locked until the deadline. You can reject suggestions at any time.", style: .info)
+            }
+            if model.dependencySuggestions.isEmpty {
+                Text("No dependency suggestions yet.").foregroundStyle(.secondary)
+            }
+            ForEach(model.dependencySuggestions) { suggestion in
+                suggestionRow(suggestion)
+            }
+        }
+        .onAppear { model.fetchDependencySuggestions() }
+    }
+
+    private func suggestionRow(_ suggestion: DependencySuggestion) -> some View {
+        GroupBox {
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
+                        Text(suggestion.host).font(.headline)
+                        Text(suggestion.status.rawValue)
+                            .font(.caption.bold())
+                            .foregroundStyle(statusColor(suggestion.status))
+                    }
+                    Text(detail(suggestion))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text(suggestion.explanation).font(.caption)
+                }
+                Spacer()
+                if suggestion.status == .pending {
+                    Button("Approve") {
+                        model.approveDependency(id: suggestion.id)
+                    }
+                    .disabled(approvingDisabled)
+                    Button("Reject", role: .destructive) {
+                        model.rejectDependency(id: suggestion.id)
+                    }
+                    .disabled(!model.daemonReachable)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func detail(_ suggestion: DependencySuggestion) -> String {
+        let profileName = model.profiles.first(where: { $0.id == suggestion.profileID })?.name ?? suggestion.profileID.uuidString
+        var parts: [String] = [
+            profileName,
+            "confidence \(suggestion.confidence.rawValue)",
+            "blocked \(suggestion.blockedCount)x",
+            "last seen \(suggestion.lastSeen.formatted(date: .abbreviated, time: .shortened))"
+        ]
+        if let related = suggestion.relatedAllowedDomain {
+            parts.append("related to \(related)")
+        }
+        if !suggestion.sourceApplications.isEmpty {
+            parts.append("apps: " + suggestion.sourceApplications.joined(separator: ", "))
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private func statusColor(_ status: DependencyStatus) -> Color {
+        switch status {
+        case .pending: return .orange
+        case .approved: return .green
+        case .rejected: return .gray
         }
     }
 }

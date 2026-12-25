@@ -63,10 +63,11 @@ Read the component list; each item names the missing part.
 - Chromium-based browsers often connect by IP address, so the content filter
   may see no hostname and deny the flow. The DNS proxy helps when the query
   passes through it. Check the log entry: "hostname could not be identified".
-- After the session, the daemon lists pending dependency suggestions. Approve
-  only domains you recognise (CLI: `dependency list`, `dependency approve ID`,
-  or the app's Diagnostics/log review path; approval is refused during a
-  strict session).
+- After the session, the daemon lists pending dependency suggestions. Open
+  **Dependencies** in the app (or use the CLI: `dependency list`,
+  `dependency approve ID`) and approve only domains you recognise. Approval
+  is refused during a strict session and adds an exact allow rule to the
+  profile. Rejecting is allowed at any time.
 - Without internet, allowed websites cannot load. Local files still open.
 
 ## The session cannot be stopped

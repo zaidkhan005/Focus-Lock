@@ -11,6 +11,9 @@ final class AppModel: ObservableObject {
     @Published var status: DaemonStatusPayload?
     @Published var profiles: [Profile] = []
     @Published var scheduleRules: [ScheduleRule] = []
+    @Published var holidays: [Holiday] = []
+    @Published var scheduleOverrides: [ScheduleOverride] = []
+    @Published var dependencySuggestions: [DependencySuggestion] = []
     @Published var curiosityItems: [CuriosityItem] = []
     @Published var logs: [LogEntry] = []
     @Published var connectionError: String?
@@ -78,6 +81,7 @@ final class AppModel: ObservableObject {
         }
         fetchLogs()
         fetchSchedule()
+        fetchDependencySuggestions()
         fetchCuriosity(search: "")
     }
 
@@ -176,6 +180,100 @@ final class AppModel: ObservableObject {
             DispatchQueue.main.async {
                 guard let self = self, let data = data, let rules = try? self.decoder.decode([ScheduleRule].self, from: data) else { return }
                 self.scheduleRules = rules
+            }
+        }
+        fetchHolidays()
+        fetchScheduleOverrides()
+    }
+
+    func fetchHolidays() {
+        guard let proxy = proxy() else { return }
+        proxy.fetchHolidays { [weak self] data, _ in
+            DispatchQueue.main.async {
+                guard let self = self, let data = data, let holidays = try? self.decoder.decode([Holiday].self, from: data) else { return }
+                self.holidays = holidays
+            }
+        }
+    }
+
+    func saveHoliday(_ holiday: Holiday) {
+        guard let proxy = proxy(), let data = try? encoder.encode(holiday) else { return }
+        proxy.saveHoliday(data) { [weak self] error in
+            DispatchQueue.main.async {
+                self?.message = error.map { "Holiday was not saved: \($0)" } ?? "Holiday “\(holiday.name)” saved."
+                self?.fetchHolidays()
+            }
+        }
+    }
+
+    func deleteHoliday(_ holiday: Holiday) {
+        guard let proxy = proxy() else { return }
+        proxy.deleteHoliday(id: holiday.id.uuidString) { [weak self] error in
+            DispatchQueue.main.async {
+                self?.message = error.map { "Holiday was not deleted: \($0)" } ?? "Holiday “\(holiday.name)” deleted."
+                self?.fetchHolidays()
+            }
+        }
+    }
+
+    func fetchScheduleOverrides() {
+        guard let proxy = proxy() else { return }
+        proxy.fetchScheduleOverrides { [weak self] data, _ in
+            DispatchQueue.main.async {
+                guard let self = self, let data = data, let overrides = try? self.decoder.decode([ScheduleOverride].self, from: data) else { return }
+                self.scheduleOverrides = overrides
+            }
+        }
+    }
+
+    func saveScheduleOverride(_ override: ScheduleOverride) {
+        guard let proxy = proxy(), let data = try? encoder.encode(override) else { return }
+        proxy.saveScheduleOverride(data) { [weak self] error in
+            DispatchQueue.main.async {
+                self?.message = error.map { "Schedule override was not saved: \($0)" } ?? "Schedule override “\(override.name)” saved."
+                self?.fetchScheduleOverrides()
+            }
+        }
+    }
+
+    func deleteScheduleOverride(_ override: ScheduleOverride) {
+        guard let proxy = proxy() else { return }
+        proxy.deleteScheduleOverride(id: override.id.uuidString) { [weak self] error in
+            DispatchQueue.main.async {
+                self?.message = error.map { "Schedule override was not deleted: \($0)" } ?? "Schedule override “\(override.name)” deleted."
+                self?.fetchScheduleOverrides()
+            }
+        }
+    }
+
+    // MARK: - Dependency suggestions
+
+    func fetchDependencySuggestions(status: DependencyStatus? = nil) {
+        guard let proxy = proxy() else { return }
+        proxy.fetchDependencySuggestions(status?.rawValue ?? "") { [weak self] data, _ in
+            DispatchQueue.main.async {
+                guard let self = self, let data = data, let items = try? self.decoder.decode([DependencySuggestion].self, from: data) else { return }
+                self.dependencySuggestions = items
+            }
+        }
+    }
+
+    func approveDependency(id: UUID) {
+        guard let proxy = proxy() else { return }
+        proxy.approveDependency(id: id.uuidString) { [weak self] error in
+            DispatchQueue.main.async {
+                self?.message = error.map { "Dependency was not approved: \($0)" } ?? "Dependency approved and added to the profile as an exact allow rule."
+                self?.refresh()
+            }
+        }
+    }
+
+    func rejectDependency(id: UUID) {
+        guard let proxy = proxy() else { return }
+        proxy.rejectDependency(id: id.uuidString) { [weak self] error in
+            DispatchQueue.main.async {
+                self?.message = error.map { "Dependency was not rejected: \($0)" } ?? "Dependency rejected. It stays blocked."
+                self?.refresh()
             }
         }
     }

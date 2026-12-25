@@ -282,15 +282,18 @@ Mac (TASKS.md M3/M8).
 `FocusLockDaemonProtocol` (`Platforms/macOS/Shared/FocusLockXPC.swift`):
 
 - Read/admin: `fetchStatus`, `fetchProfiles`, `fetchRecentLogs`,
-  `fetchSchedule`, `fetchCuriosity`, `fetchStudyPlan`.
+  `fetchSchedule`, `fetchHolidays`, `fetchScheduleOverrides`,
+  `fetchDependencySuggestions`, `fetchCuriosity`, `fetchStudyPlan`.
 - Actions that cannot weaken a lock: `startSession`, `captureCuriosity`,
-  `setCuriosityReviewed`, `deleteCuriosity`, `refresh`.
+  `setCuriosityReviewed`, `deleteCuriosity`, `rejectDependency`, `refresh`.
 - Editing (guarded by `FocusLockService`; refused during a strict session):
-  `saveProfile`, `deleteProfile`, `saveScheduleRule`, `deleteScheduleRule`.
+  `saveProfile`, `deleteProfile`, `saveScheduleRule`, `deleteScheduleRule`,
+  `saveHoliday`, `deleteHoliday`, `saveScheduleOverride`,
+  `deleteScheduleOverride`, `approveDependency`.
 - Emergency: `emergencyRecovery` (macOS administrator authorization inside
   the daemon, mandatory reason, logged).
 - Deliberately absent: stop, pause, shorten, profile switch, policy snapshot
-  edit, log deletion, profile import, dependency approval.
+  edit, log deletion, profile import.
 
 Caller restriction: the listener sets `setConnectionCodeSigningRequirement`
 to `anchor apple generic and identifier "com.focuslock.app" and certificate
@@ -307,7 +310,14 @@ closed; the enforcement loop continues) unless the development variable
   temporary exceptions, application allowlist, website rules, application
   rules, study environment, break policy). Saving sends the whole `Profile`
   to the daemon.
-- Schedule: weekly rule form and saved-rule list with delete.
+- Schedule: weekly rule form and saved-rule list with delete; holiday
+  editor (name, start, end) and one-off override editor (skip, or a strict
+  profile session, with strictness and priority). All edits are refused by
+  the daemon during a strict session.
+- Dependencies: list of blocked domains that may be needed by an allowed
+  site, with confidence, related allowed domain, blocked count and apps.
+  Approve adds an exact allow rule to the profile (refused during a strict
+  session); reject is allowed at any time. Nothing is approved automatically.
 - Sessions: start a strict session (confirm dialog), open the study
   environment.
 - Curiosity Inbox: list, search, mark reviewed, delete. The capture bar and

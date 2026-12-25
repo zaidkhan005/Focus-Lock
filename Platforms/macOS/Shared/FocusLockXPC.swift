@@ -136,6 +136,27 @@ public protocol FocusLockDaemonProtocol {
     /// Saves one schedule rule (JSON-encoded `ScheduleRule`).
     func saveScheduleRule(_ ruleData: Data, reply: @escaping (String?) -> Void)
     func deleteScheduleRule(id: String, reply: @escaping (String?) -> Void)
+    /// JSON-encoded `[Holiday]`.
+    func fetchHolidays(_ reply: @escaping (Data?, String?) -> Void)
+    /// Saves one holiday (JSON-encoded `Holiday`).
+    func saveHoliday(_ holidayData: Data, reply: @escaping (String?) -> Void)
+    func deleteHoliday(id: String, reply: @escaping (String?) -> Void)
+    /// JSON-encoded `[ScheduleOverride]`.
+    func fetchScheduleOverrides(_ reply: @escaping (Data?, String?) -> Void)
+    /// Saves one one-off override (JSON-encoded `ScheduleOverride`).
+    func saveScheduleOverride(_ overrideData: Data, reply: @escaping (String?) -> Void)
+    func deleteScheduleOverride(id: String, reply: @escaping (String?) -> Void)
+
+    // MARK: Dependency suggestions
+
+    /// JSON-encoded `[DependencySuggestion]`, filtered by `status` when not
+    /// empty (pending, approved or rejected).
+    func fetchDependencySuggestions(_ status: String, reply: @escaping (Data?, String?) -> Void)
+    /// Approves a suggestion: adds an exact allow rule to its profile.
+    /// Refused by the daemon during an active strict session.
+    func approveDependency(id: String, reply: @escaping (String?) -> Void)
+    /// Rejects a suggestion. Allowed at any time; never weakens enforcement.
+    func rejectDependency(id: String, reply: @escaping (String?) -> Void)
 
     // MARK: Curiosity inbox
 

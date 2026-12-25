@@ -58,8 +58,9 @@ CI job but have **not been run on a Mac**.
 - **Global hotkey** works only while FOCUS LOCK is running (no menu bar
   helper). When the app is not running, the in-window capture bar still works.
 - **Study environments** are edited in the profile editor (applications,
-  local files, lecture URLs) and opened from Sessions; holidays and one-off
-  schedule overrides are managed with the CLI.
+  local files, lecture URLs) and opened from Sessions. Holidays and one-off
+  schedule overrides are edited in Schedule; dependency suggestions are
+  reviewed in Dependencies. The CLI offers the same operations.
 - **No updates yet:** no automatic update check, no auto-install. Any future
   update must be manual, transparent and verified (see [UPDATES.md](UPDATES.md)).
 - **Performance on a MacBook Air M2 (8 GB)** is not measured.
