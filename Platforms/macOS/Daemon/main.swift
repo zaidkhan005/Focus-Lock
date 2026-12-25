@@ -25,9 +25,13 @@ func daemonLog(_ message: String) {
 func appClientSigningRequirement() -> String? {
     var selfCode: SecCode?
     guard SecCodeCopySelf([], &selfCode) == errSecSuccess, let code = selfCode else { return nil }
+    // SecCodeCopySigningInformation takes static code; resolve the running
+    // daemon's SecCode to its on-disk static code first.
+    var staticCode: SecStaticCode?
+    guard SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let resolved = staticCode else { return nil }
     var information: CFDictionary?
     let flags = SecCSFlags(rawValue: UInt32(kSecCSSigningInformation))
-    guard SecCodeCopySigningInformation(code, flags, &information) == errSecSuccess,
+    guard SecCodeCopySigningInformation(resolved, flags, &information) == errSecSuccess,
           let info = information as? [String: Any],
           let teamID = info[kSecCodeInfoTeamIdentifier as String] as? String,
           !teamID.isEmpty else {
