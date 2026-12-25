@@ -538,3 +538,51 @@ and write heartbeats/decision records).
   design); in-app updater (manual update design only); Endpoint Security
   launch prevention; signed/notarized build; all hardware tests (no Mac, no
   Apple Developer account).
+
+### macOS CI result for the blocked-site information sheet
+
+- GitHub Actions run 51786664860 (commit 769625f): both jobs completed
+  successfully. `core-linux` (job 160098264490) passed; `core-macos` (job 160098264337, `macos-15-intel`) passed: all targets
+  built and 90 tests passed on macOS. No compile errors or new warnings in
+  the annotations. The `blockedPageInfo` XPC method and the
+  **Why is a site blocked?…** sheet **compile**; they have not been run on
+  a Mac. The macOS runner was queued for several minutes before it started;
+  the job itself then passed.
+
+## Summary of this session (2026-12-25)
+
+Commits on `freebuff/8a91cdadc5f70e1003803a43` (all pushed, none on `main`):
+
+- `81c48d5` in-app holiday editor, one-off override editor and Dependencies
+  view (dependency suggestions); green CI run 51784903542.
+- `c90d3fb` status-doc record for run 51784903542.
+- `b1ae758` in-app temporary exception control on the Dashboard; green CI
+  run 51785740548.
+- `9843eac` CSV/JSON export of logs and the curiosity inbox from the app;
+  green CI run 51786359469.
+- `769625f` "Why is a site blocked?" sheet wired to
+  `FocusLockService.blockedPageInfo`; green CI run 51786664860.
+
+Checks: Linux `swift build` and `swift test` — 90 tests, 0 failures;
+`swiftc -parse` on edited macOS files; GitHub Actions `core-linux` and
+`core-macos` both green on every code commit above (all eight targets built,
+90 tests on macOS).
+
+Still not done, and why (do not mark these as done without new evidence):
+
+- Anything that needs a running Mac: app UI, wizard, extension activation,
+  filter, DNS proxy, daemon, XPC caller check, admin dialog, hotkey, study
+  launcher, save panel, temporary exception end-to-end. No macOS host.
+- Signing, notarization, packaging and install/uninstall script runs: need an
+  Apple Developer account and a Mac.
+- Hardware threat tests, bypass validation, performance on the M2 Air 8 GB:
+  need a Mac.
+- Endpoint Security launch prevention: needs an Apple-granted entitlement.
+- Local 127.0.0.1 block page for the system block page: not implemented
+  (M3 item); the app now shows `blockedPageInfo` in a sheet instead.
+- System notifications for break reminders: not implemented by design
+  (in-window reminders only, never unlocks).
+- In-app updater: not implemented by design (manual, transparent update
+  design in docs/UPDATES.md; verify script not run on a Mac).
+- CI licence scanner: not implemented (manual audit in
+  docs/DEPENDENCY_AUDIT.md).
