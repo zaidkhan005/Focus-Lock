@@ -205,7 +205,7 @@ struct Banner: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: style == .warning ? "exclamationmark.triangle.fill" : "info.circle.fill")
-                .foregroundStyle(style == .warning ? .orange : .accentColor)
+                .foregroundStyle(style == .warning ? Color.orange : Color.accentColor)
             Text(text).font(.callout)
             Spacer()
         }

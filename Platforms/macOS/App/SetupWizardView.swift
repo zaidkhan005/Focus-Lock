@@ -122,19 +122,25 @@ struct SetupWizardView: View {
     // MARK: Step 2
 
     private var howItWorksStep: some View {
+        // SwiftUI view builders accept at most 10 direct children, so the text
+        // is split into two groups.
         Group {
-            Text("What is enforced during a strict session").font(.title3.bold())
-            bullet("Websites: deny by default. Only domains you allow are reachable. Blocking is per host, not per page.")
-            bullet("Applications: when the profile enforces an allowlist, prohibited applications are terminated after launch. Launch prevention is not available without a special Apple entitlement, so it is not claimed.")
-            bullet("The lock lives outside this app: a root background service owns the session and two system extensions filter network traffic. Closing this window, force-quitting the app, logging out or restarting does not end a session.")
-            bullet("The timer uses a monotonic clock. Changing the system clock while the Mac is on does not shorten a session. Changing the clock forward while the Mac is off is an administrator-level limitation and is documented.")
-            Divider()
-            Text("What is not enforced").font(.headline)
-            bullet("Exact URLs inside an HTTPS page are not inspected. FOCUS LOCK does not intercept TLS or install certificates.")
-            bullet("Some browsers (usually Chromium-based ones) do not report the host name to the filter. Their connections are blocked by default deny unless an IP rule allows them.")
-            bullet("VPNs and proxies are not blocked. Creating one normally needs an administrator.")
-            bullet("An administrator can stop the service or remove the extensions. This is why Maximum Lock removes administrator rights from the daily account.")
-            bullet("Without internet, allowed websites cannot load. Local files and the timer still work, and restrictions stay in place.")
+            Group {
+                Text("What is enforced during a strict session").font(.title3.bold())
+                bullet("Websites: deny by default. Only domains you allow are reachable. Blocking is per host, not per page.")
+                bullet("Applications: when the profile enforces an allowlist, prohibited applications are terminated after launch. Launch prevention is not available without a special Apple entitlement, so it is not claimed.")
+                bullet("The lock lives outside this app: a root background service owns the session and two system extensions filter network traffic. Closing this window, force-quitting the app, logging out or restarting does not end a session.")
+                bullet("The timer uses a monotonic clock. Changing the system clock while the Mac is on does not shorten a session. Changing the clock forward while the Mac is off is an administrator-level limitation and is documented.")
+            }
+            Group {
+                Divider()
+                Text("What is not enforced").font(.headline)
+                bullet("Exact URLs inside an HTTPS page are not inspected. FOCUS LOCK does not intercept TLS or install certificates.")
+                bullet("Some browsers (usually Chromium-based ones) do not report the host name to the filter. Their connections are blocked by default deny unless an IP rule allows them.")
+                bullet("VPNs and proxies are not blocked. Creating one normally needs an administrator.")
+                bullet("An administrator can stop the service or remove the extensions. This is why Maximum Lock removes administrator rights from the daily account.")
+                bullet("Without internet, allowed websites cannot load. Local files and the timer still work, and restrictions stay in place.")
+            }
         }
     }
 
