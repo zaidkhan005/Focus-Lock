@@ -703,3 +703,103 @@ Still not done, and why (do not mark these as done without new evidence):
   user.
 - The daemon is not replaced by the in-app updater; a daemon change still
   needs `sudo scripts/install-daemon.sh`.
+
+## 2026-12-26 — Full review: crash, deadlock and "breaks the Mac" hardening (commit ca041aa)
+
+Scope: read the macOS platform layer, the extension support code, the store
+wrapper and the new features again after the four-feature change. No macOS
+host was added; findings below are from code reading, core tests and CI.
+
+### Problems found and fixed
+
+1. **Application control could stop the desktop shell.** With
+   `enforceApplicationAllowlist` on, `PolicyEngine.decideApplication` is
+   deny-by-default, so `DaemonService.enforceApplicationPolicy` would call
+   `forceTerminate()` every second on every running regular app with a bundle
+   id, including Finder and other macOS shell processes, and on FOCUS LOCK's
+   own helper ids were only partly excluded. Fix: new core
+   `ApplicationControlPolicy.isProtected(bundleIdentifier:executablePath:)`
+   (protected shell/login bundle ids, FOCUS LOCK ids, executables under
+   `/System/Library/CoreServices/`, `/System/Library/Frameworks/`,
+   `/usr/libexec/`, `/usr/bin/`, `/bin/`, …). The daemon polling loop and the
+   ES guard both skip protected processes. Test:
+   `testShellAndFocusLockProcessesAreNeverTargeted`. Ordinary apps (Safari,
+   Telegram, user apps) stay controllable.
+2. **Endpoint Security deadlock risk.** `es_clear_cache` was called on the
+   daemon serial queue (`onPolicyStateChanged`) while the ES handler thread
+   blocks in `queue.sync` waiting for that queue: the two could wait for each
+   other, stalling every process launch on the Mac. Fix: `clearCache()` runs
+   asynchronously on its own queue; the ES handler closure captures the guard
+   strongly, so every AUTH_EXEC message receives a response.
+3. **ES decisions could stall every app launch.** `launchDecision` now uses a
+   bounded wait (1.5 s). If the daemon queue is busy (for example a large log
+   export), the launch is allowed and logged instead of hanging the AUTH_EXEC
+   message; polling termination still applies. Damaged state still fails
+   closed for non-protected user-facing apps. `installUpdate` now copies and
+   verifies the bundle on a background queue, off the daemon queue.
+4. **Shared JSONEncoder in the extensions.** `FilterDataProvider` and
+   `DNSProxyProvider` encoded decision records with one shared `JSONEncoder`
+   from concurrent threads (flow handling / concurrent upstream queue);
+   `HeartbeatWriter` shared one too. JSONEncoder is not safe for concurrent
+   use. Fix: one encoder per write in all three places.
+5. **DNS proxy flow and resource handling.** Failed `open` left the claimed
+   flow hanging; read errors closed with `nil` instead of the error. Fixed to
+   `closeWriteWithError(error)`. Concurrent upstream waits are now capped at
+   8 (`DispatchSemaphore`); extra queries time out like an unreachable
+   resolver, so a query burst cannot create unbounded threads.
+6. **Daemon log writes could crash the daemon.** `FileHandle.standardError.write`
+   can raise an Objective-C exception on failure (full disk, closed stderr)
+   that Swift cannot catch. `daemonLog` now uses POSIX `write(STDERR_FILENO,)`
+   and ignores errors.
+7. **Block page server connection cap.** At most 32 open connections; extra
+   local connections are cancelled, so a local process cannot exhaust the
+   daemon's file descriptors.
+8. **Updater verification strength.** `SecStaticCodeCheckValidity` now also
+   uses `kSecCSCheckNestedCode`, and the candidate must contain both
+   `com.focuslock.app.filter` and `com.focuslock.app.dnsproxy` embedded
+   extensions (read from each extension's Info.plist), not just any
+   `.systemextension`.
+9. **Notification idle path.** `BreakNotificationController` called
+   `getPendingNotificationRequests` on every status change (every 2 s) even
+   when no session was active. It now cleans up once at startup and only
+   cancels when it scheduled something; a stale scheduling callback checks
+   the session key first.
+10. **Stale dashboard and break notifications.** The app only fetched status
+    on demand, so a session started by the schedule or ended at the deadline
+    was not shown and break notifications were not scheduled until a manual
+    refresh. `AppModel.startStatusPolling()` polls only the status payload
+    every 2 s; `refresh()` still reloads the lists.
+11. **Hotkey handler lifetime.** `GlobalHotkeyController` now unregisters
+    its Carbon hotkey and handler in `deinit`.
+
+Checked and found no problem: SQLite wrapper (`sqlite3_bind_text` with
+`SQLITE_TRANSIENT`, `withUnsafeBytes` blob binding, `sqlite3_finalize` in
+`defer`, recursive lock around transactions), `DNSMessage` bounds checks,
+`LocalFileLog` append/atomic rename, `SourceAppIdentifier` audit token use,
+`AppModel` XPC error handling, `ExtensionActivationController` flow.
+No `fatalError`, `try!`, `as!` or force-unwrap path was found in app, daemon,
+extensions, core or CLI sources (only test helpers).
+
+### Checks run
+
+- Linux (Swift 6.1): `swift test` — **99 tests, 0 failures** (new
+  `testShellAndFocusLockProcessesAreNeverTargeted`).
+- `swiftc -parse` on all edited macOS files: pass (syntax only).
+- macOS CI run **51953894729** (commit `ca041aa`): both jobs completed
+  successfully (`core-linux` job 160631725785 passed; `core-macos` job
+  160631726119, `macos-15-intel`, passed — all targets built and core tests
+  passed).
+
+### Still not verified / open
+
+- None of this has been run on a Mac. The ES handler, polling termination,
+  DNS proxy flow handling, notifications, block page server and updater are
+  compile-tested and partly core-tested only. Follow
+  `docs/MAC_VERIFICATION.md`; the shell-protection check (Finder and Dock
+  keep running during a session with an application allowlist) is added
+  there as a required manual test.
+- Apple's Endpoint Security entitlement is still required for launch
+  prevention; without it the guard stays inactive.
+- Remaining limits: administrator can stop the daemon or edit the database
+  (documented); the content filter blocks hostname-less flows by default
+  (fail closed); no signed or notarized build yet.

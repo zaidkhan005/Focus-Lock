@@ -30,7 +30,7 @@ No local macOS host, no Apple Developer account.
 | --- | --- | --- |
 | SwiftPM package (`FocusLockCore`, `FocusLockCLI`, vendored `CSQLite`) | Tested | Builds clean on Linux with Swift 6.1 |
 | Documentation set | Implemented | README, CONTRIBUTING, AGENTS, PROJECT_BIBLE, ROADMAP, TASKS, DEVELOPMENT_LOG, SECURITY, docs |
-| CI workflow | Implemented | `.github/workflows/ci.yml`: Linux job (build, tests, CLI smoke) and macOS job (`swift build` for all targets, core tests). Last green run: 2026-12-26, run 51951945100 on commit 6983820 (98 tests on Linux; macOS job green with all targets built and core tests passing) |
+| CI workflow | Implemented | `.github/workflows/ci.yml`: Linux job (build, tests, CLI smoke) and macOS job (`swift build` for all targets, core tests). Last green run: 2026-12-26, run 51953894729 on commit ca041aa (99 tests on Linux; macOS job green with all targets built and core tests passing) |
 | Test runner script | Implemented | `scripts/run-tests.sh` (not executable-bit verified in git) |
 
 ## Milestone 2 — Functional local application
@@ -101,7 +101,7 @@ No local macOS host, no Apple Developer account.
 | Task | Status | Notes |
 | --- | --- | --- |
 | Application allowlist policy + network denial for blocked app | Tested | |
-| Daemon monitoring + termination | Implemented (compiled on macOS CI) | NSWorkspace; not run on a Mac; fallback to libproc if needed |
+| Daemon monitoring + termination | Implemented (compiled on macOS CI) | NSWorkspace; never targets macOS shell/login processes (`ApplicationControlPolicy`, core test `testShellAndFocusLockProcessesAreNeverTargeted`) or FOCUS LOCK itself; not run on a Mac; fallback to libproc if needed |
 | Verify daemon can enumerate/terminate apps in all login states | Blocked | Q3 |
 | Endpoint Security launch prevention | Implemented (compiled on macOS CI) | `Daemon/EndpointSecurityGuard.swift`: `es_new_client` + `es_subscribe(AUTH_EXEC)`; denies user-facing app bundles (inside `/Applications/`) with a bundle id when the frozen policy enforces the app allowlist, via `daemon.launchDecision` → `FocusLockService.decideApplication` (logged, fail closed on errors); allows everything else; clears the ES cache on session/allowlist change; deletes the client on stop. `ApplicationBundle` helpers tested in core (`testBundlePathAndIdentifierFromExecutablePath`, `testOnlyApplicationsFolderBundlesAreLaunchPreventionTargets`). Daemon bundle `Platforms/macOS/Config/Daemon-Info.plist` + `Daemon.entitlements`; `package-macos.sh` `ES_ENABLED=1 DAEMON_PROFILE=…`; `install-daemon.sh` accepts the bundle. Health shows Application control `ok` only when the client really started, else `degraded`. Linked with `.linkedLibrary("EndpointSecurity")` (C library, fixed from framework link error in run 51951677060). **Blocked on Apple-granted restricted entitlement**; not run on a Mac |
 
@@ -119,6 +119,7 @@ No local macOS host, no Apple Developer account.
 
 | Task | Status |
 | --- | --- |
+| Code review for crash, deadlock and system-break risks (2026-12-26, commit ca041aa) | Implemented (reviewed + core tests + CI) | Fixed: shell processes in termination/ES denial (protected list), ES cache-clear deadlock, bounded ES decision wait, installUpdate off the daemon queue, shared JSONEncoder in extensions/heartbeats, DNS flow close on error and upstream concurrency cap, block page connection cap, POSIX daemon log write, stronger updater checks (`kSecCSCheckNestedCode`, both extension ids), notification idle path, app status polling, hotkey deinit. Details in DEVELOPMENT_LOG.md. Not run on a Mac |
 | Security tests on macOS hardware | Blocked |
 | Performance measurements (M2 Air 8 GB) | Blocked |
 | Dependency/licence audit | Implemented (documented) | docs/DEPENDENCY_AUDIT.md: no third-party Swift packages; vendored SQLite 3.55.0 public domain; Apple frameworks; GPL-3.0-or-later compatibility; manual checks only (no scanner in CI) |

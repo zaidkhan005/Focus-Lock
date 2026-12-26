@@ -50,6 +50,10 @@ Mac**.
   intercepted. Some apps and browsers connect by IP address; those flows are
   denied by default deny unless an IP rule allows them. The DNS proxy covers
   UDP DNS only (no TCP fallback, no DoH/DoT).
+- **Application control never targets macOS shell processes.** Finder, Dock,
+  the login window, other macOS system processes and FOCUS LOCK itself are
+  never terminated or denied, so an application allowlist cannot break the
+  Mac. Ordinary apps (including Safari) can still be blocked.
 - **Application control terminates after launch by default.** Endpoint
   Security launch prevention is implemented from the design and compiles in
   CI, but needs the Apple-granted restricted entitlement

@@ -95,7 +95,9 @@ the last page shows the daemon's enforcement health.
    resolves (`dig @127.0.0.1` is not used; the proxy is the system DNS proxy,
    so use `dig blocked.example` and read the daemon log).
 3. Application allowlist: add a prohibited app, start a session, open the
-   app. With polling it starts and is then terminated; with Endpoint
+   app. Finder, the Dock, the menu bar and the login window must keep working
+   the whole time (the daemon and Endpoint Security never target shell or
+   login processes). With polling it starts and is then terminated; with Endpoint
    Security, the launch is denied and the daemon log says `launch prevented`.
    In Diagnostics, Application control must say "Launch prevention
    (Endpoint Security) and termination … are active" only when the
