@@ -91,6 +91,12 @@ final class LocalBlockPageServer {
     // MARK: Connections
 
     private func accept(_ connection: NWConnection) {
+        // A local process could open many idle connections. Keep the server
+        // bounded so it cannot use up the daemon's file descriptors.
+        guard connections.count < 32 else {
+            connection.cancel()
+            return
+        }
         let id = ObjectIdentifier(connection)
         connections[id] = connection
         connection.stateUpdateHandler = { [weak self] state in

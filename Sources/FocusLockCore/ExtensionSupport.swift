@@ -304,11 +304,6 @@ public final class HeartbeatWriter {
     private let fileURL: URL
     private let queue = DispatchQueue(label: "com.focuslock.heartbeat")
     private var timer: DispatchSourceTimer?
-    private let encoder: JSONEncoder = {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .secondsSince1970
-        return encoder
-    }()
 
     public init(mechanism: String, fileURL: URL) {
         self.mechanism = mechanism
@@ -337,7 +332,11 @@ public final class HeartbeatWriter {
     }
 
     /// Writes one heartbeat now. Exposed for tests and for the initial beat.
+    /// A fresh encoder is used per write so callers on different threads can
+    /// never share one JSONEncoder.
     public func writeHeartbeat() {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .secondsSince1970
         let heartbeat = ExtensionHeartbeat(mechanism: mechanism)
         guard let data = try? encoder.encode(heartbeat) else { return }
         _ = LocalFileLog.writeAtomic(data, to: fileURL)

@@ -151,25 +151,46 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
     }
 
     /// Launch decision for the Endpoint Security guard. Returns true when the
-    /// application may start. Called from the ES handler queue; the policy
+    /// application may start. Called from the ES handler thread; the policy
     /// check runs on the daemon queue and is logged. Damaged state fails
     /// closed (deny for user-facing apps).
+    ///
+    /// The wait is bounded: an Endpoint Security client that does not answer
+    /// AUTH_EXEC messages in time is killed by macOS and would stall every
+    /// app launch. If the daemon queue does not answer within 1.5 s (for
+    /// example during a large export), the launch is allowed and logged, and
+    /// the daemon's polling termination handles the app. This keeps the Mac
+    /// usable; the shell and FOCUS LOCK processes never reach this function.
     func launchDecision(bundleIdentifier: String) -> Bool {
-        var allowed = true
-        queue.sync {
+        let semaphore = DispatchSemaphore(value: 0)
+        let lock = NSLock()
+        var result: Bool?
+        queue.async { [weak self] in
+            guard let self = self else {
+                lock.lock(); result = true; lock.unlock()
+                semaphore.signal()
+                return
+            }
+            var allowed = true
             do {
-                guard let snapshot = try service.activeSession(),
-                      snapshot.record.policy.enforceApplicationAllowlist else {
-                    allowed = true
-                    return
+                if let snapshot = try self.service.activeSession(),
+                   snapshot.record.policy.enforceApplicationAllowlist {
+                    let decision = try self.service.decideApplication(bundleIdentifier: bundleIdentifier, mechanism: "endpoint-security")
+                    allowed = decision.allowed
                 }
-                let decision = try service.decideApplication(bundleIdentifier: bundleIdentifier, mechanism: "endpoint-security")
-                allowed = decision.allowed
             } catch {
                 allowed = false
             }
+            lock.lock(); result = allowed; lock.unlock()
+            semaphore.signal()
         }
-        return allowed
+        if semaphore.wait(timeout: .now() + 1.5) == .timedOut {
+            daemonLog("launch decision for \(bundleIdentifier) timed out; launch allowed so the Mac stays usable. Polling termination still applies.")
+            return true
+        }
+        lock.lock()
+        defer { lock.unlock() }
+        return result ?? true
     }
 
     func setLaunchPreventionActive(_ active: Bool) {
@@ -258,6 +279,10 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
             guard let bundleID = app.bundleIdentifier else { continue }
             if bundleID == focusLockAppBundleIdentifier { continue }
             if bundleID == filterBundleIdentifier || bundleID == dnsProxyBundleIdentifier { continue }
+            // Never terminate the desktop shell, the login window, other
+            // macOS system processes or FOCUS LOCK itself: a profile
+            // allowlist must not be able to break the Mac.
+            if ApplicationControlPolicy.isProtected(bundleIdentifier: bundleID, executablePath: app.executableURL?.path) { continue }
             let decision: DomainDecision?
             do {
                 decision = try service.decideApplication(bundleIdentifier: bundleID, displayName: app.localizedName, mechanism: "app-control")
@@ -630,12 +655,16 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
                 return
             }
             let candidate = URL(fileURLWithPath: bundlePath, isDirectory: true)
-            if let error = UpdateInstaller.install(candidate: candidate, expectedTeamID: teamID) {
-                reply(error)
-                daemonLog("update was not installed: \(error)")
-            } else {
-                reply(nil)
-                daemonLog("app bundle updated at \(UpdateInstaller.installPath)")
+            // Copying and verifying a bundle takes time. Do it off the daemon
+            // queue so the enforcement loop and launch decisions keep running.
+            DispatchQueue.global(qos: .userInitiated).async {
+                if let error = UpdateInstaller.install(candidate: candidate, expectedTeamID: teamID) {
+                    reply(error)
+                    daemonLog("update was not installed: \(error)")
+                } else {
+                    reply(nil)
+                    daemonLog("app bundle updated at \(UpdateInstaller.installPath)")
+                }
             }
         }
     }

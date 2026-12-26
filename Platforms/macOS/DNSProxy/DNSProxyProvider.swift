@@ -29,11 +29,9 @@ final class DNSProxyProvider: NEDNSProxyProvider {
         mechanism: ExtensionMechanism.dnsProxy,
         fileURL: focusLockHeartbeatURL(for: ExtensionMechanism.dnsProxy)
     )
-    private let encoder: JSONEncoder = {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .secondsSince1970
-        return encoder
-    }()
+    /// Bounds how many upstream DNS queries wait at the same time, so a burst
+    /// of queries cannot create an unbounded number of threads.
+    private let upstreamSlots = DispatchSemaphore(value: 8)
 
     override func startProxy(options: [String: Any]?, completionHandler: @escaping (Error?) -> Void) {
         // The heartbeat file proves to the daemon that this extension is alive.
@@ -55,7 +53,13 @@ final class DNSProxyProvider: NEDNSProxyProvider {
             return false
         }
         udpFlow.open(withLocalEndpoint: nil) { [weak self, weak udpFlow] error in
-            guard error == nil, let self = self, let udpFlow = udpFlow else { return }
+            if let error = error {
+                // Close the claimed flow so the app's query fails cleanly
+                // instead of waiting for a timeout.
+                udpFlow?.closeWriteWithError(error)
+                return
+            }
+            guard let self = self, let udpFlow = udpFlow else { return }
             self.readDatagrams(from: udpFlow)
         }
         return true
@@ -64,8 +68,8 @@ final class DNSProxyProvider: NEDNSProxyProvider {
     private func readDatagrams(from flow: NEAppProxyUDPFlow) {
         flow.readDatagrams { [weak self, weak flow] datagrams, endpoints, error in
             guard let self = self, let flow = flow else { return }
-            if error != nil {
-                flow.closeWriteWithError(nil)
+            if let error = error {
+                flow.closeWriteWithError(error)
                 return
             }
             guard let datagrams = datagrams, let endpoints = endpoints, !datagrams.isEmpty else {
@@ -106,6 +110,10 @@ final class DNSProxyProvider: NEDNSProxyProvider {
     }
 
     private func writeDecision(_ record: ExtensionDecisionRecord) {
+        // Queries are handled on a concurrent queue. A shared JSONEncoder is
+        // not safe for concurrent use, so each write uses its own encoder.
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .secondsSince1970
         guard let data = try? encoder.encode(record) else { return }
         LocalFileLog.appendLine(data, to: decisionLogURL)
     }
@@ -201,6 +209,12 @@ final class DNSProxyProvider: NEDNSProxyProvider {
     }
 
     private func forward(_ query: Data, to server: String, timeout: TimeInterval = 3.0) -> Data? {
+        guard upstreamSlots.wait(timeout: .now() + 1.0) == .success else {
+            // Too many upstream queries are waiting already. Returning nil
+            // makes this query time out like an unreachable resolver.
+            return nil
+        }
+        defer { upstreamSlots.signal() }
         let semaphore = DispatchSemaphore(value: 0)
         let lock = NSLock()
         var result: Data?

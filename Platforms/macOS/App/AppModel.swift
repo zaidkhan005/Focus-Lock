@@ -56,7 +56,25 @@ final class AppModel: ObservableObject {
         } as? FocusLockDaemonProtocol
     }
 
-    func refresh() {
+    private var statusTimer: DispatchSourceTimer?
+
+    /// Polls the daemon status every two seconds while the app runs, so the
+    /// Dashboard deadline, health and break notifications follow sessions
+    /// started by the schedule or ended at the deadline. Only the small
+    /// status payload is fetched here; lists reload on `refresh()`.
+    func startStatusPolling() {
+        guard statusTimer == nil else { return }
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(deadline: .now() + 2, repeating: 2, leeway: .milliseconds(400))
+        timer.setEventHandler { [weak self] in
+            self?.refreshStatus()
+        }
+        timer.resume()
+        statusTimer = timer
+    }
+
+    /// Fetches only the daemon status payload.
+    func refreshStatus() {
         guard let proxy = proxy() else { return }
         proxy.fetchStatus { [weak self] data, error in
             DispatchQueue.main.async {
@@ -73,6 +91,11 @@ final class AppModel: ObservableObject {
                 }
             }
         }
+    }
+
+    func refresh() {
+        guard let proxy = proxy() else { return }
+        refreshStatus()
         proxy.fetchProfiles { [weak self] data, _ in
             DispatchQueue.main.async {
                 guard let self = self, let data = data, let profiles = try? self.decoder.decode([Profile].self, from: data) else { return }

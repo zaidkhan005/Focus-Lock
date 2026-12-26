@@ -82,7 +82,7 @@ public enum UpdateVerifier {
                 problem: "The bundle is not signed."
             )
         }
-        let flags = SecCSFlags(rawValue: UInt32(kSecCSCheckAllArchitectures) | UInt32(kSecCSStrictValidate))
+        let flags = SecCSFlags(rawValue: UInt32(kSecCSCheckAllArchitectures) | UInt32(kSecCSStrictValidate) | UInt32(kSecCSCheckNestedCode))
         let validity = SecStaticCodeCheckValidity(code, flags, nil)
         guard validity == errSecSuccess else {
             return UpdateVerification(
@@ -135,6 +135,7 @@ public enum UpdateVerifier {
                 problem: "The update does not contain the embedded system extensions."
             )
         }
+        var extensionIdentifiers: Set<String> = []
         for extensionURL in extensions {
             var extensionCode: SecStaticCode?
             guard SecStaticCodeCreateWithPath(extensionURL as CFURL, [], &extensionCode) == errSecSuccess,
@@ -151,6 +152,24 @@ public enum UpdateVerifier {
                     problem: "Embedded extension \(extensionURL.lastPathComponent) is not validly signed by the same Team ID."
                 )
             }
+            if let infoData = try? Data(contentsOf: extensionURL.appendingPathComponent("Contents/Info.plist")),
+               let plist = try? PropertyListSerialization.propertyList(from: infoData, options: [], format: nil),
+               let info = plist as? [String: Any],
+               let extensionIdentifier = info["CFBundleIdentifier"] as? String,
+               !extensionIdentifier.isEmpty {
+                extensionIdentifiers.insert(extensionIdentifier)
+            }
+        }
+        let requiredExtensions: Set<String> = ["com.focuslock.app.filter", "com.focuslock.app.dnsproxy"]
+        guard extensionIdentifiers.isSuperset(of: requiredExtensions) else {
+            return UpdateVerification(
+                valid: false,
+                identifier: identifier,
+                teamID: team,
+                shortVersion: shortVersion,
+                buildVersion: buildVersion,
+                problem: "The update does not contain both required FOCUS LOCK system extensions (com.focuslock.app.filter and com.focuslock.app.dnsproxy)."
+            )
         }
         return UpdateVerification(
             valid: true,

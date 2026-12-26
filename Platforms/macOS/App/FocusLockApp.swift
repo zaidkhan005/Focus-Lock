@@ -30,6 +30,7 @@ struct FocusLockApp: App {
                     if !setupCompleted {
                         showWizard = true
                     }
+                    model.startStatusPolling()
                     model.refresh()
                     activation.refreshStatus()
                 }

@@ -13,9 +13,22 @@ import Security
 // The app talks to it over the Mach service `com.focuslock.daemon` using the
 // FocusLockDaemonProtocol XPC interface.
 
+/// Writes one line to stderr (the LaunchDaemon log file). Uses POSIX write
+/// and ignores errors: a full disk or a closed stderr must never stop or
+/// crash the enforcement daemon. Safe to call from any thread.
 func daemonLog(_ message: String) {
     let formatter = ISO8601DateFormatter()
-    FileHandle.standardError.write(Data("[\(formatter.string(from: Date()))] focuslock-daemon: \(message)\n".utf8))
+    let line = "[\(formatter.string(from: Date()))] focuslock-daemon: \(message)\n"
+    var data = Data(line.utf8)
+    data.withUnsafeBytes { buffer in
+        guard let base = buffer.baseAddress else { return }
+        var written = 0
+        while written < data.count {
+            let count = write(STDERR_FILENO, base.advanced(by: written), data.count - written)
+            if count <= 0 { break }
+            written += count
+        }
+    }
 }
 
 /// Team ID of this daemon's code signature, or nil when the daemon is
@@ -101,7 +114,7 @@ do {
     // entitlement es_new_client fails and the guard stays inactive; the
     // daemon then keeps polling and terminating prohibited apps after launch.
     let esGuard = EndpointSecurityGuard(
-        decide: { [weak daemon] bundleID in daemon?.launchDecision(bundleIdentifier: bundleID) ?? false },
+        decide: { [weak daemon] bundleID in daemon?.launchDecision(bundleIdentifier: bundleID) ?? true },
         log: { daemonLog($0) }
     )
     let launchPreventionActive = esGuard.start()

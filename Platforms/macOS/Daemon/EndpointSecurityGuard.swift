@@ -17,12 +17,20 @@ import FocusLockXPC
 /// Applications folder) with a bundle identifier, when the frozen session
 /// policy enforces the application allowlist. The decision itself comes from
 /// `FocusLockService.decideApplication` (through the daemon's serial queue),
-/// so it is logged like every other application decision.
+/// so it is logged like every other application decision. macOS shell and
+/// login processes and FOCUS LOCK's own processes are always allowed
+/// (`ApplicationControlPolicy`), so launch prevention cannot make the Mac
+/// unusable.
+///
+/// Every AUTH_EXEC message gets a response: the Endpoint Security handler
+/// must never block, so cache clearing runs on its own queue and the daemon
+/// answers launch decisions with a bounded wait.
 final class EndpointSecurityGuard {
 
     private let decide: (String) -> Bool
     private let log: (String) -> Void
     private let lock = NSLock()
+    private let cacheQueue = DispatchQueue(label: "com.focuslock.daemon.es-cache")
     private var client: OpaquePointer?
     private var active = false
 
@@ -42,8 +50,11 @@ final class EndpointSecurityGuard {
     @discardableResult
     func start() -> Bool {
         var newClient: OpaquePointer?
-        let result = es_new_client(&newClient) { [weak self] client, message in
-            self?.handle(client: client, message: message)
+        // Strong capture: the handler is owned by the Endpoint Security
+        // system, not by Swift, so there is no reference cycle, and the guard
+        // stays alive to answer every message.
+        let result = es_new_client(&newClient) { client, message in
+            self.handle(client: client, message: message)
         }
         guard result.rawValue == ES_NEW_CLIENT_RESULT_SUCCESS.rawValue, let client = newClient else {
             log("Endpoint Security launch prevention is not active (es_new_client: \(describe(result))). The daemon keeps polling and terminating prohibited applications after launch.")
@@ -76,9 +87,7 @@ final class EndpointSecurityGuard {
         var allow = true
         if ApplicationBundle.isUserFacingApplication(executablePath: path),
            let bundleID = ApplicationBundle.bundleIdentifier(forExecutablePath: path),
-           bundleID != focusLockAppBundleIdentifier,
-           bundleID != "com.focuslock.app.filter",
-           bundleID != "com.focuslock.app.dnsproxy" {
+           !ApplicationControlPolicy.isProtected(bundleIdentifier: bundleID, executablePath: path) {
             allow = decide(bundleID)
         }
         if allow {
@@ -91,13 +100,18 @@ final class EndpointSecurityGuard {
 
     /// Clears Endpoint Security cached decisions. Called by the daemon when
     /// the session or allowlist state changes, so a decision cached in an
-    /// earlier state cannot survive a session start or end.
+    /// earlier state cannot survive a session start or end. It runs on its
+    /// own queue: `es_clear_cache` can wait for in-flight messages, and the
+    /// daemon queue that calls this must stay free to answer them.
     func clearCache() {
-        lock.lock()
-        let current = client
-        lock.unlock()
-        if let current = current {
-            _ = es_clear_cache(current)
+        cacheQueue.async { [weak self] in
+            guard let self = self else { return }
+            self.lock.lock()
+            let current = self.client
+            self.lock.unlock()
+            if let current = current {
+                _ = es_clear_cache(current)
+            }
         }
     }
 

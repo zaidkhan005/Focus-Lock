@@ -29,11 +29,6 @@ final class FilterDataProvider: NEFilterDataProvider {
         mechanism: ExtensionMechanism.filter,
         fileURL: focusLockHeartbeatURL(for: ExtensionMechanism.filter)
     )
-    private let encoder: JSONEncoder = {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .secondsSince1970
-        return encoder
-    }()
 
     override func startFilter(completionHandler: @escaping (Error?) -> Void) {
         // The heartbeat file proves to the daemon that this extension is alive.
@@ -57,6 +52,11 @@ final class FilterDataProvider: NEFilterDataProvider {
     }
 
     private func writeDecision(_ record: ExtensionDecisionRecord) {
+        // The system calls handleNewFlow on several threads at once. A shared
+        // JSONEncoder is not safe for concurrent use, so each write uses its
+        // own encoder.
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .secondsSince1970
         guard let data = try? encoder.encode(record) else { return }
         LocalFileLog.appendLine(data, to: decisionLogURL)
     }

@@ -17,6 +17,7 @@ final class BreakNotificationController: ObservableObject {
     private let identifierPrefix = "focuslock.break."
     private var scheduledKey: String?
     private var requestInFlight = false
+    private var didInitialCleanup = false
 
     init() {
         center.delegate = delegate
@@ -76,8 +77,11 @@ final class BreakNotificationController: ObservableObject {
 
     private func schedule(times: [Date], key: String) {
         scheduledKey = key
+        didInitialCleanup = true
         cancelPending { [weak self] in
-            guard let self = self else { return }
+            // The session may have changed or ended while the old requests
+            // were being cancelled. Do not add reminders for a stale key.
+            guard let self = self, self.scheduledKey == key else { return }
             let now = Date()
             var added = 0
             for (index, time) in times.enumerated() {
@@ -106,12 +110,19 @@ final class BreakNotificationController: ObservableObject {
         }
     }
 
-    /// Removes only this app's own pending break reminders.
+    /// Removes only this app's own pending break reminders. Runs once at
+    /// startup to clean up reminders left by an earlier run, and afterwards
+    /// only when this controller actually scheduled something. Status is
+    /// polled every two seconds, so the idle path must stay silent.
     func cancelSessionReminders() {
-        if scheduledKey == nil && scheduledCount == 0 {
+        if !didInitialCleanup {
+            didInitialCleanup = true
+            scheduledKey = nil
+            scheduledCount = 0
             cancelPending(completion: nil)
             return
         }
+        guard scheduledKey != nil || scheduledCount > 0 else { return }
         scheduledKey = nil
         scheduledCount = 0
         cancelPending(completion: nil)

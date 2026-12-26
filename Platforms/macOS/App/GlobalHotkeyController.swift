@@ -53,6 +53,10 @@ final class GlobalHotkeyController: NSObject, ObservableObject {
         )
     }
 
+    deinit {
+        unregister()
+    }
+
     func unregister() {
         if let ref = hotKeyRef {
             UnregisterEventHotKey(ref)

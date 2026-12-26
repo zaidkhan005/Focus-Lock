@@ -118,6 +118,32 @@ final class AdditionalFeatureTests: XCTestCase {
         XCTAssertTrue(AppVersion.isNewer(candidateShortVersion: nil, candidateBuild: 5, currentShortVersion: nil, currentBuild: 4))
     }
 
+    // MARK: Application control safety rules
+
+    func testShellAndFocusLockProcessesAreNeverTargeted() {
+        // Bundle ids of shell/login processes and FOCUS LOCK itself.
+        XCTAssertTrue(ApplicationControlPolicy.isProtected(bundleIdentifier: "com.apple.finder", executablePath: nil))
+        XCTAssertTrue(ApplicationControlPolicy.isProtected(bundleIdentifier: "COM.APPLE.DOCK", executablePath: nil))
+        XCTAssertTrue(ApplicationControlPolicy.isProtected(bundleIdentifier: "com.apple.loginwindow", executablePath: nil))
+        XCTAssertTrue(ApplicationControlPolicy.isProtected(bundleIdentifier: "com.focuslock.app", executablePath: "/Applications/FOCUS LOCK.app/Contents/MacOS/FocusLockApp"))
+        XCTAssertTrue(ApplicationControlPolicy.isProtected(bundleIdentifier: "com.focuslock.app.filter", executablePath: nil))
+        XCTAssertTrue(ApplicationControlPolicy.isProtected(bundleIdentifier: "com.focuslock.app.dnsproxy", executablePath: nil))
+
+        // Executables under macOS system locations are protected by path.
+        XCTAssertTrue(ApplicationControlPolicy.isProtected(bundleIdentifier: nil, executablePath: "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder"))
+        XCTAssertTrue(ApplicationControlPolicy.isProtected(bundleIdentifier: "com.example.agent", executablePath: "/usr/libexec/example-agent"))
+        XCTAssertTrue(ApplicationControlPolicy.isProtected(bundleIdentifier: nil, executablePath: "/bin/sh"))
+
+        // Normal user applications stay controllable, including Safari, so a
+        // profile can block distracting apps. The content filter still
+        // blocks websites if an app is allowed.
+        XCTAssertFalse(ApplicationControlPolicy.isProtected(bundleIdentifier: "com.apple.Safari", executablePath: "/System/Applications/Safari.app/Contents/MacOS/Safari"))
+        XCTAssertFalse(ApplicationControlPolicy.isProtected(bundleIdentifier: "ru.keepcoder.Telegram", executablePath: "/Applications/Telegram.app/Contents/MacOS/Telegram"))
+        XCTAssertFalse(ApplicationControlPolicy.isProtected(bundleIdentifier: "com.example.student", executablePath: "/Users/me/Applications/Study.app/Contents/MacOS/Study"))
+        XCTAssertFalse(ApplicationControlPolicy.isProtected(bundleIdentifier: nil, executablePath: nil))
+        XCTAssertFalse(ApplicationControlPolicy.isProtected(bundleIdentifier: "", executablePath: ""))
+    }
+
     // MARK: Local block page
 
     private func info(allowedException: Bool) -> BlockedPageInfo {
