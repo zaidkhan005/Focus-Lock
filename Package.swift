@@ -58,7 +58,9 @@ targets += [
             .linkedFramework("AppKit"),
             .linkedFramework("Network"),
             .linkedFramework("NetworkExtension"),
-            .linkedFramework("EndpointSecurity"),
+            // Endpoint Security is a C library (libEndpointSecurity.tbd),
+            // not a framework: link it with -lEndpointSecurity.
+            .linkedLibrary("EndpointSecurity"),
         ]
     ),
     // Network Extension content filter app extension. Packaged as a

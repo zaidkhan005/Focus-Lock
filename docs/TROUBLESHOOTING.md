@@ -38,9 +38,14 @@ Read the component list; each item names the missing part.
   emergency recovery from **Diagnostics**.
 - **Account check degraded**: Maximum Lock needs a standard daily account and
   a separate administrator account. This is informational for Standard Strict.
-- **Application control degraded**: this is expected. Launch prevention needs
-  the Apple-granted Endpoint Security entitlement; prohibited apps are
-  terminated after launch.
+- **Application control degraded**: launch prevention is not active. It needs
+  the Apple-granted Endpoint Security entitlement and a daemon bundle signed
+  with `Platforms/macOS/Config/Daemon.entitlements` and its provisioning
+  profile (see BUILDING_MACOS.md). Prohibited apps are still terminated after
+  launch. The daemon log says why the Endpoint Security client did not start
+  (`es_new_client: missing Endpoint Security entitlement`, `not permitted`, …).
+- **Application control ok**: the Endpoint Security client really started and
+  subscribed to launch events; prohibited app launches are denied.
 
 ## The system extension request fails
 
@@ -79,10 +84,39 @@ administrator approval and is logged with a reason. The documented
 administrator overrides (stopping the daemon, removing the extensions,
 changing the clock while off) are listed in THREAT_MODEL.md.
 
-## Break reminders do not show outside the app
+## Break reminders do not show as notifications
 
-Break reminders appear in the FOCUS LOCK window (Dashboard) only. They never
-unlock anything. System notifications are not implemented.
+- The profile must have **Show break reminders as macOS notifications** on
+  and a break mode other than off. Existing sessions keep the profile as it
+  was when they started.
+- Allow notifications for FOCUS LOCK in System Settings → Notifications. If
+  permission was denied, the app cannot show reminders; it still shows the
+  next reminder in the FOCUS LOCK window.
+- Notifications are local (scheduled by the app on this Mac). They never
+  unlock anything and stop when the session ends.
+
+## The local block page does not open
+
+- It is served by the daemon on the loopback interface only:
+  `http://127.0.0.1:47800/blocked?host=example.com`. Check the daemon:
+  `tail -n 50 /Library/Logs/FocusLock/daemon.log` for `local block page`.
+- `lsof -nP -iTCP:47800 -sTCP:LISTEN` must show `127.0.0.1:47800`. If another
+  program holds the port, the server logs `local block page failed`.
+- The content filter drops blocked connections without changing the traffic
+  (macOS cannot inject a page into filtered connections). WebKit browsers can
+  show the system block page; other browsers show a connection error. The
+  local block page is a separate read-only page you open yourself.
+
+## The update is refused
+
+- The app and the daemon accept only a newer bundle signed by the same
+  Developer ID Team ID as the installed app, with both system extensions
+  signed by that Team ID. Unsigned or ad-hoc builds cannot be updated in the
+  app; follow docs/UPDATES.md manually.
+- Updates are refused while a strict session is active or the session state
+  is damaged. Finish (or recover) the session first.
+- The daemon is not replaced by the updater. Run `sudo scripts/install-daemon.sh`
+  when the release notes list daemon changes.
 
 ## Export and backup
 
