@@ -1,9 +1,8 @@
 # Updates and integrity verification
 
-Status: **no update mechanism exists yet; this page records the design and
-the constraints.** There are no releases and no auto-update. Nothing in this
-page is implemented beyond `scripts/verify-release.sh` (written, not yet run
-on a Mac).
+Status: **manual, file-based in-app updater implemented; no automatic update,
+no network access.** The code compiles in macOS CI, but the updater has not
+been run on a Mac yet (no macOS host, no Apple Developer account).
 
 ## Rules from the PROJECT_BIBLE
 
@@ -15,23 +14,52 @@ on a Mac).
 - Users can always build from source instead of downloading a binary.
 - Updates must be verified before use.
 
-## Intended flow (manual first)
+## How the updater works (manual, offline)
 
-1. The release page lists the new source tag and, when available, a signed
-   and notarized `FOCUS LOCK.app` plus SHA-256 checksums.
-2. The user downloads the build and verifies it:
-   - `scripts/verify-release.sh "/Applications/FOCUS LOCK.app"` checks the
-     code signature (`codesign --verify --deep --strict`), Gatekeeper
-     (`spctl --assess`), the Team ID, and that both embedded system extensions
-     are signed by the same Team ID. Set `EXPECTED_TEAM_ID` to pin the Team ID
-     published in the release notes.
-   - Compare the SHA-256 of the downloaded file with the published checksum.
-3. Quit FOCUS LOCK. Do not update during an active strict session: replacing
-   the app or daemon does not shorten a session, but the new build's health
-   checks should be confirmed before the next session.
-4. Replace `/Applications/FOCUS LOCK.app`, reinstall the daemon with
-   `sudo scripts/install-daemon.sh`, and run the Setup Wizard check again.
-   macOS may require approval again after extension changes.
+FOCUS LOCK never checks the internet and never downloads anything by itself.
+
+1. You download a newer release in your browser (`.zip`, `.dmg` or a
+   `FOCUS LOCK.app` bundle) and, when published, compare its SHA-256 with the
+   release checksum. `scripts/verify-release.sh` verifies a bundle outside
+   the app.
+2. In FOCUS LOCK open the menu **FOCUS LOCK → Install Update from File…**
+   and select the downloaded file.
+3. The app extracts it to a temporary directory and verifies the candidate
+   with `UpdateVerifier` (`Platforms/macOS/Shared/UpdateVerifier.swift`):
+   - readable `Contents/Info.plist` with identifier `com.focuslock.app`;
+   - strict, deep code-signature check of the bundle
+     (`SecStaticCodeCheckValidity`, all architectures);
+   - a Developer ID Team ID equal to the running app's Team ID;
+   - `Contents/Library/SystemExtensions` with at least one
+     `.systemextension`, each validly signed by the same Team ID;
+   - a version strictly newer than the installed app (`AppVersion.isNewer`,
+     short version first, then build number).
+4. The app asks the root daemon to install it (`installUpdate` XPC call).
+   The daemon verifies the candidate again itself, refuses while a strict
+   session is active or the saved session state is damaged, copies it into
+   `/Applications` under a temporary name, verifies that copy, moves the old
+   `FOCUS LOCK.app` aside, moves the new one into place and removes the old
+   one on success. On any failure the old bundle is put back.
+5. Quit FOCUS LOCK and open it again. The running daemon is not replaced; if
+   the release notes list daemon or extension changes, run
+   `sudo scripts/install-daemon.sh` (with `dist/FocusLockDaemon.app` when the
+   Endpoint Security bundle is used) and check the Setup Wizard again.
+
+The updater refuses, with a message, when: the running app is not signed
+with a Developer ID (no Team ID), the bundle is signed by another Team ID,
+the signature is invalid, the embedded extensions are missing or not signed
+by the same Team ID, the version is not newer, a strict session is active,
+or the session state cannot be read. Refusing an update never limits any
+feature.
+
+## Bypass checks to run on a Mac
+
+- Select a modified bundle: the app and the daemon both reject it.
+- Select a bundle signed by another Team ID: rejected.
+- Select an older or equal version: rejected.
+- Select during a strict session: rejected; the session is unchanged.
+- Watch the network: selecting a file and installing must make no network
+  request.
 
 ## What the app does not do
 
@@ -40,7 +68,7 @@ on a Mac).
 - No network request from the core, the CLI, the daemon or the app, except
   the DNS proxy forwarding allowed DNS queries to the system resolvers.
 
-## If an in-app update check is added later
+## If an online update check is added later
 
 It must be (and is not now):
 
@@ -54,6 +82,3 @@ It must be (and is not now):
   the Developer ID signature plus notarization of the downloaded bundle)
   before anything is installed;
 - free and optional: refusing an update never limits any feature.
-
-Until that exists, `docs/RELEASE_NOTES.md` and `scripts/verify-release.sh` are
-the whole update story.

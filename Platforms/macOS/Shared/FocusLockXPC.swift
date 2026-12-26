@@ -25,6 +25,26 @@ public func focusLockHeartbeatURL(for mechanism: String) -> URL {
     return focusLockHeartbeatURL(in: focusLockSharedDirectory, for: mechanism)
 }
 
+// MARK: - Local block page
+
+/// Loopback port of the daemon's local block page. The server binds to
+/// 127.0.0.1 only and serves a read-only page.
+public let focusLockBlockPagePort: UInt16 = 47800
+
+/// Loopback host of the local block page.
+public let focusLockBlockPageHost = "127.0.0.1"
+
+/// URL of the local block page for one host on this Mac.
+public func focusLockBlockPageURL(forHost host: String) -> URL? {
+    var components = URLComponents()
+    components.scheme = "http"
+    components.host = focusLockBlockPageHost
+    components.port = Int(focusLockBlockPagePort)
+    components.path = "/blocked"
+    components.queryItems = [URLQueryItem(name: "host", value: host)]
+    return components.url
+}
+
 // MARK: - Status payload
 
 public struct DaemonStatusPayload: Codable, Equatable, Sendable {
@@ -50,6 +70,9 @@ public struct DaemonStatusPayload: Codable, Equatable, Sendable {
     public var sessionStartedAt: Date?
     /// Break policy of the frozen session snapshot. A break never unlocks.
     public var breakPolicy: BreakPolicy?
+    /// Whether the app may show break reminders as local macOS
+    /// notifications for this session (frozen profile preference).
+    public var breakNotificationsEnabled: Bool?
     /// Whether the frozen session snapshot allows temporary exceptions.
     public var allowTemporaryExceptions: Bool?
     /// Temporary exceptions granted during the active session (exact hosts).
@@ -77,6 +100,7 @@ public struct DaemonStatusPayload: Codable, Equatable, Sendable {
         sessionStateCorrupt: Bool,
         sessionStartedAt: Date? = nil,
         breakPolicy: BreakPolicy? = nil,
+        breakNotificationsEnabled: Bool? = nil,
         allowTemporaryExceptions: Bool? = nil,
         temporaryExceptions: [TemporaryException] = [],
         generatedAt: Date = Date()
@@ -101,6 +125,7 @@ public struct DaemonStatusPayload: Codable, Equatable, Sendable {
         self.sessionStateCorrupt = sessionStateCorrupt
         self.sessionStartedAt = sessionStartedAt
         self.breakPolicy = breakPolicy
+        self.breakNotificationsEnabled = breakNotificationsEnabled
         self.allowTemporaryExceptions = allowTemporaryExceptions
         self.temporaryExceptions = temporaryExceptions
         self.generatedAt = generatedAt
@@ -202,4 +227,15 @@ public protocol FocusLockDaemonProtocol {
     func exportLogs(format: String, reply: @escaping (Data?, String?) -> Void)
     /// CSV or JSON export ("csv" or "json") of the curiosity inbox.
     func exportCuriosity(format: String, reply: @escaping (Data?, String?) -> Void)
+
+    // MARK: Verified manual update
+
+    /// Installs an update of the app bundle that the user chose from a local
+    /// file. The daemon verifies the candidate itself (strict code signature,
+    /// identifier com.focuslock.app, same Team ID as the daemon, embedded
+    /// system extensions, strictly newer version), refuses while a strict
+    /// session is active or the session state is damaged, replaces
+    /// /Applications/FOCUS LOCK.app and keeps the old bundle on failure.
+    /// `error` is nil on success. No network access is used.
+    func installUpdate(bundlePath: String, reply: @escaping (String?) -> Void)
 }

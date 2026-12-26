@@ -374,7 +374,8 @@ struct ProfileEditorSheet: View {
                         step: 1
                     )
                 }
-                Text("A break reminder is only a prompt to rest your eyes. It never unlocks websites, applications or the timer.")
+                Toggle("Show break reminders as macOS notifications", isOn: $draft.notificationsEnabled)
+                Text("A break reminder is only a prompt to rest your eyes. It appears in the FOCUS LOCK window and, if allowed here and in System Settings → Notifications, as a local notification while the app runs. It never unlocks websites, applications or the timer.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

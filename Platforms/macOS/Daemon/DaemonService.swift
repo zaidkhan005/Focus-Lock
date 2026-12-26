@@ -14,6 +14,13 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
     /// override is set. The enforcement loop keeps running, but no XPC
     /// connection is accepted (fail closed).
     private let acceptConnections: Bool
+    private let teamID: String?
+    private var launchPreventionActive = false
+    private var lastPolicyState = ""
+    private var blockPageServer: LocalBlockPageServer?
+    /// Called on the daemon queue when the session or allowlist state
+    /// changes, so the Endpoint Security guard can clear cached decisions.
+    var onPolicyStateChanged: (() -> Void)?
     private let queue = DispatchQueue(label: "com.focuslock.daemon.queue")
     private let extensionQueue = DispatchQueue(label: "com.focuslock.daemon.extensions", attributes: .concurrent)
     private var timer: DispatchSourceTimer?
@@ -34,10 +41,11 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
     private let filterBundleIdentifier = "com.focuslock.app.filter"
     private let dnsProxyBundleIdentifier = "com.focuslock.app.dnsproxy"
 
-    init(service: FocusLockService, stateDirectory: URL, acceptConnections: Bool = true) {
+    init(service: FocusLockService, stateDirectory: URL, acceptConnections: Bool = true, teamID: String? = nil) {
         self.service = service
         self.stateDirectory = stateDirectory
         self.acceptConnections = acceptConnections
+        self.teamID = teamID
         super.init()
     }
 
@@ -47,6 +55,13 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
     // MARK: Lifecycle
 
     func start() {
+        // Local read-only block page on the loopback interface only.
+        let server = LocalBlockPageServer(
+            info: { [weak self] host in self?.blockPageInfo(forHost: host) },
+            log: { daemonLog($0) }
+        )
+        blockPageServer = server
+        server.start()
         queue.async { [weak self] in
             guard let self = self else { return }
             self.writePolicyFile()
@@ -102,9 +117,65 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
         } catch {
             daemonLog("enforceTick error: \(error.localizedDescription)")
         }
+        let state = currentPolicyState()
+        if state != lastPolicyState {
+            lastPolicyState = state
+            onPolicyStateChanged?()
+        }
         writePolicyFile()
         drainExtensionDecisions()
         enforceApplicationPolicy()
+    }
+
+    /// Fingerprint of the state that affects application launch decisions.
+    private func currentPolicyState() -> String {
+        guard let snapshot = try? service.activeSession() else { return "inactive" }
+        let record = snapshot.record
+        let exceptions = record.temporaryExceptions
+            .map { "\($0.host)@\($0.expiresAt.timeIntervalSince1970)" }
+            .joined(separator: ",")
+        return "\(record.id.uuidString)|\(record.policy.enforceApplicationAllowlist)|\(record.policy.applicationRules.count)|\(exceptions)"
+    }
+
+    // MARK: Services used by the block page server and the ES guard
+
+    /// Blocked-page information for the local block page. Called from the
+    /// block page server's queue, so it hops onto the daemon queue.
+    func blockPageInfo(forHost host: String) -> BlockedPageInfo? {
+        var result: BlockedPageInfo?
+        queue.sync {
+            _ = try? service.refreshSession()
+            result = (try? service.blockedPageInfo(forHost: host)) ?? nil
+        }
+        return result
+    }
+
+    /// Launch decision for the Endpoint Security guard. Returns true when the
+    /// application may start. Called from the ES handler queue; the policy
+    /// check runs on the daemon queue and is logged. Damaged state fails
+    /// closed (deny for user-facing apps).
+    func launchDecision(bundleIdentifier: String) -> Bool {
+        var allowed = true
+        queue.sync {
+            do {
+                guard let snapshot = try service.activeSession(),
+                      snapshot.record.policy.enforceApplicationAllowlist else {
+                    allowed = true
+                    return
+                }
+                let decision = try service.decideApplication(bundleIdentifier: bundleIdentifier, mechanism: "endpoint-security")
+                allowed = decision.allowed
+            } catch {
+                allowed = false
+            }
+        }
+        return allowed
+    }
+
+    func setLaunchPreventionActive(_ active: Bool) {
+        queue.async { [weak self] in
+            self?.launchPreventionActive = active
+        }
     }
 
     /// Writes the frozen policy for the network extensions. The write is
@@ -243,15 +314,26 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
             runningText: "DNS proxy extension is running."
         ))
 
-        // Application control: this daemon always has the polling + terminate
-        // mechanism while it runs. Launch prevention is not available without
-        // the Endpoint Security entitlement, so the status is "degraded".
-        let appControl = ComponentHealth(
-            component: .applicationControl,
-            status: .degraded,
-            detail: "Monitors running applications and terminates prohibited ones. Launch prevention is not active (needs the Endpoint Security entitlement).",
-            checkedAt: checkedAt
-        )
+        // Application control: polling + termination always runs while the
+        // daemon runs. Launch prevention is reported as active only when the
+        // Endpoint Security client was really created and subscribed; without
+        // the Apple-granted entitlement the status stays "degraded".
+        let appControl: ComponentHealth
+        if launchPreventionActive {
+            appControl = ComponentHealth(
+                component: .applicationControl,
+                status: .ok,
+                detail: "Launch prevention (Endpoint Security) and termination of prohibited applications are active.",
+                checkedAt: checkedAt
+            )
+        } else {
+            appControl = ComponentHealth(
+                component: .applicationControl,
+                status: .degraded,
+                detail: "Monitors running applications and terminates prohibited ones. Launch prevention is not active (needs the Apple-granted Endpoint Security entitlement).",
+                checkedAt: checkedAt
+            )
+        }
 
         let accountGroup = DispatchGroup()
         let accountLock = NSLock()
@@ -405,6 +487,7 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
             sessionStateCorrupt: corrupt,
             sessionStartedAt: session?.record.startedAtWall,
             breakPolicy: session?.record.policy.breakPolicy,
+            breakNotificationsEnabled: session.map { $0.record.policy.notificationsEnabled ?? true },
             allowTemporaryExceptions: session?.record.policy.allowTemporaryExceptions,
             temporaryExceptions: session?.record.temporaryExceptions ?? []
         )
@@ -514,6 +597,45 @@ final class DaemonService: NSObject, NSXPCListenerDelegate, FocusLockDaemonProto
                 daemonLog("temporary exception granted for \(exception.host)")
             } catch {
                 reply(nil, error.localizedDescription)
+            }
+        }
+    }
+
+    /// Installs a verified app update chosen by the user from a local file.
+    /// Refused while a strict session is active or the session state is
+    /// damaged. The daemon verifies the candidate itself before replacing
+    /// /Applications/FOCUS LOCK.app.
+    func installUpdate(bundlePath: String, reply: @escaping (String?) -> Void) {
+        queue.async { [weak self] in
+            guard let self = self else { reply("Daemon is shutting down."); return }
+            guard let teamID = self.teamID, !teamID.isEmpty else {
+                reply("The daemon has no code-signing Team ID. Updates are refused (fail closed).")
+                return
+            }
+            do {
+                if case .corrupt = try self.service.store.loadActiveSession() {
+                    reply("Saved strict-session state is damaged. Repair it before installing an update.")
+                    return
+                }
+                if try self.service.activeSession() != nil {
+                    reply("A strict session is active. Updates are not installed until the deadline.")
+                    return
+                }
+            } catch {
+                reply("Updates are not installed while the session state cannot be read.")
+                return
+            }
+            guard bundlePath.hasPrefix("/"), !bundlePath.contains("..") else {
+                reply("Invalid update path.")
+                return
+            }
+            let candidate = URL(fileURLWithPath: bundlePath, isDirectory: true)
+            if let error = UpdateInstaller.install(candidate: candidate, expectedTeamID: teamID) {
+                reply(error)
+                daemonLog("update was not installed: \(error)")
+            } else {
+                reply(nil)
+                daemonLog("app bundle updated at \(UpdateInstaller.installPath)")
             }
         }
     }

@@ -16,6 +16,14 @@
 #   NOTARY_PROFILE      keychain profile name for `xcrun notarytool submit --keychain-profile`
 #   DIST=dist           output directory
 #
+# Endpoint Security launch prevention (optional, Apple-granted):
+#   ES_ENABLED=1        build dist/FocusLockDaemon.app with the restricted
+#                       entitlement com.apple.developer.endpoint-security.client
+#   DAEMON_PROFILE      path to the Developer ID provisioning profile for
+#                       the Endpoint Security entitlement (needed with ES_ENABLED=1)
+# Without ES_ENABLED=1 the daemon is signed without that entitlement and
+# reports launch prevention as inactive (polling + termination still run).
+#
 # Notarization is attempted only when NOTARY_PROFILE is set. Without it the
 # app is signed but not notarized; Gatekeeper will warn on other Macs.
 set -euo pipefail
@@ -75,6 +83,18 @@ install -m 0755 "$BUILD_DIR/FocusLockDNSProxy" "$DNS_EXT/Contents/MacOS/FocusLoc
 install -m 0644 "Platforms/macOS/Config/DNSProxy-Info.plist" "$DNS_EXT/Contents/Info.plist"
 install -m 0644 "$DNS_PROXY_PROFILE" "$DNS_EXT/Contents/embedded.provisionprofile"
 
+# Daemon bundle. Endpoint Security needs the restricted entitlement, which
+# macOS authorizes only through a provisioning profile embedded in an
+# app-like bundle. Without ES_ENABLED=1 the daemon is a plain signed binary.
+if [[ "${ES_ENABLED:-0}" == "1" ]]; then
+    : "${DAEMON_PROFILE:?Set DAEMON_PROFILE to the provisioning profile path that contains com.apple.developer.endpoint-security.client.}"
+    if [[ ! -f "$DAEMON_PROFILE" ]]; then
+        echo "error: provisioning profile not found: $DAEMON_PROFILE" >&2
+        exit 1
+    fi
+    DAEMON_APP="$DIST/FocusLockDaemon.app"
+fi
+
 echo "Signing system extensions, then the app (inside out)"
 codesign --force --timestamp --options runtime \
     --entitlements "Platforms/macOS/Config/Filter.entitlements" \
@@ -92,10 +112,25 @@ codesign --force --timestamp --options runtime \
 echo "Verifying signatures"
 codesign --verify --deep --strict --verbose=2 "$APP"
 
-# The daemon is installed separately with scripts/install-daemon.sh, which
-# copies the binary out of .build/release. Sign it with the same identity so
-# its Team ID matches the app for the XPC caller check:
-codesign --force --timestamp --options runtime --sign "$SIGNING_IDENTITY" "$BUILD_DIR/FocusLockDaemon"
+# The daemon is installed separately with scripts/install-daemon.sh. Sign it
+# with the same identity so its Team ID matches the app for the XPC caller
+# check and so the app's updater can verify the app as signed by the daemon's
+# Team ID.
+if [[ "${ES_ENABLED:-0}" == "1" ]]; then
+    echo "Building daemon bundle $DAEMON_APP with the Endpoint Security entitlement"
+    rm -rf "$DAEMON_APP"
+    mkdir -p "$DAEMON_APP/Contents/MacOS"
+    install -m 0755 "$BUILD_DIR/FocusLockDaemon" "$DAEMON_APP/Contents/MacOS/FocusLockDaemon"
+    install -m 0644 "Platforms/macOS/Config/Daemon-Info.plist" "$DAEMON_APP/Contents/Info.plist"
+    install -m 0644 "$DAEMON_PROFILE" "$DAEMON_APP/Contents/embedded.provisionprofile"
+    codesign --force --timestamp --options runtime \
+        --entitlements "Platforms/macOS/Config/Daemon.entitlements" \
+        --sign "$SIGNING_IDENTITY" \
+        "$DAEMON_APP"
+    codesign --verify --strict --verbose=2 "$DAEMON_APP"
+else
+    codesign --force --timestamp --options runtime --sign "$SIGNING_IDENTITY" "$BUILD_DIR/FocusLockDaemon"
+fi
 
 if [[ -n "${NOTARY_PROFILE:-}" ]]; then
     ZIP="$DIST/FocusLock-notarize.zip"
@@ -111,4 +146,9 @@ fi
 
 echo
 echo "Done. Copy \"$APP\" to /Applications, then run: sudo scripts/install-daemon.sh"
-echo "The daemon binary at $BUILD_DIR/FocusLockDaemon is signed and ready for install-daemon.sh."
+if [[ "${ES_ENABLED:-0}" == "1" ]]; then
+    echo "The daemon bundle at $DAEMON_APP is signed with the Endpoint Security entitlement."
+    echo "Install it with: sudo scripts/install-daemon.sh \"$DAEMON_APP\""
+else
+    echo "The daemon binary at $BUILD_DIR/FocusLockDaemon is signed and ready for install-daemon.sh."
+fi

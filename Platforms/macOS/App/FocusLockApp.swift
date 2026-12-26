@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import FocusLockCore
 import FocusLockXPC
 
@@ -7,14 +8,19 @@ struct FocusLockApp: App {
     @StateObject private var model = AppModel()
     @StateObject private var activation = ExtensionActivationController()
     @StateObject private var hotkey = GlobalHotkeyController()
+    @StateObject private var notifications = BreakNotificationController()
+    @StateObject private var update = UpdateController()
     @AppStorage("focuslock.setupCompleted") private var setupCompleted = false
     @State private var showWizard = false
+    @State private var showUpdate = false
 
     var body: some Scene {
         WindowGroup {
-            ContentView(showWizard: $showWizard)
+            ContentView(showWizard: $showWizard, showUpdate: $showUpdate)
                 .environmentObject(model)
                 .environmentObject(activation)
+                .environmentObject(notifications)
+                .environmentObject(update)
                 .frame(minWidth: 980, minHeight: 640)
                 .task {
                     hotkey.onCapture = { text, priority in
@@ -35,6 +41,10 @@ struct FocusLockApp: App {
                     model.refresh()
                     activation.refreshStatus()
                 }
+                Button("Install Update from File…") {
+                    update.reset()
+                    showUpdate = true
+                }
                 Button("Refresh") {
                     model.refresh()
                     activation.refreshStatus()
@@ -50,7 +60,10 @@ struct FocusLockApp: App {
 struct ContentView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var activation: ExtensionActivationController
+    @EnvironmentObject private var notifications: BreakNotificationController
+    @EnvironmentObject private var update: UpdateController
     @Binding var showWizard: Bool
+    @Binding var showUpdate: Bool
     @State private var selection: SidebarItem? = .dashboard
     @State private var captureText = ""
     @State private var capturePriority: CuriosityPriority = .normal
@@ -159,6 +172,17 @@ struct ContentView: View {
             SetupWizardView(onFinish: { showWizard = false })
                 .environmentObject(model)
                 .environmentObject(activation)
+        }
+        .sheet(isPresented: $showUpdate) {
+            UpdateSheet(onClose: { showUpdate = false })
+                .environmentObject(model)
+                .environmentObject(update)
+        }
+        .onChange(of: model.status) { status in
+            notifications.sync(status: status)
+        }
+        .onAppear {
+            notifications.refreshAuthorization()
         }
     }
 }
@@ -812,6 +836,9 @@ struct DiagnosticsView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("XPC service: \(focusLockDaemonServiceName)")
                 Text("Daemon reachable: \(model.daemonReachable ? "yes" : "no")")
+                Text("Local block page (loopback only): http://\(focusLockBlockPageHost):\(focusLockBlockPagePort)/blocked")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 if let status = model.status {
                     Text("Health check time: \(status.generatedAt.formatted(date: .abbreviated, time: .standard))")
                     Text("Last status generation: \(status.generatedAt.formatted(date: .omitted, time: .standard))")
@@ -945,6 +972,11 @@ struct BlockedSiteSheet: View {
                             result = "Temporary exception request sent for “\(info.domain)”. See the Dashboard banner for the answer."
                         }
                     }
+                    Button("Open local block page") {
+                        if let url = focusLockBlockPageURL(forHost: info.domain) {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
                 }
                 Text(info.temporaryExceptionAllowed ? "A temporary exception allows this exact host until the session deadline. It is logged." : "This profile does not allow temporary exceptions. Capture the idea and return to your work.")
                     .font(.caption)
@@ -974,6 +1006,72 @@ struct BlockedSiteSheet: View {
             } else {
                 result = "“\(query)” is not blocked by the current strict session, or no strict session is active."
             }
+        }
+    }
+}
+
+// MARK: - Manual update sheet
+
+/// "Install Update from File…" sheet. The updater is manual and offline: the
+/// user downloads a release in a browser, selects it here, FOCUS LOCK
+/// verifies the signature, Team ID, embedded extensions and version, and
+/// the daemon installs the verified app bundle. No network request is made.
+struct UpdateSheet: View {
+    @EnvironmentObject private var update: UpdateController
+    @EnvironmentObject private var model: AppModel
+    let onClose: () -> Void
+
+    private var isWorking: Bool {
+        if case .working = update.phase { return true }
+        return false
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Install update from file").font(.title2.bold())
+            Text("Installed version: \(update.currentVersionText)")
+                .font(.callout)
+            Text("FOCUS LOCK does not check the internet and does not download updates. Download a newer signed release in your browser, then select the .zip, .dmg or FOCUS LOCK.app here. The update is accepted only when it is signed by the same Developer ID Team ID as this app, contains both system extensions signed by that Team ID, and is newer than the installed version. The daemon installs it and refuses while a strict session is active.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            phaseView
+            HStack {
+                Button("Choose update file…") {
+                    update.chooseUpdate()
+                }
+                .disabled(isWorking)
+                if case .verified = update.phase {
+                    Button("Install update") {
+                        update.install(using: model)
+                    }
+                }
+                Spacer()
+                Button("Close") {
+                    update.reset()
+                    onClose()
+                }
+            }
+        }
+        .padding(24)
+        .frame(width: 620)
+    }
+
+    @ViewBuilder
+    private var phaseView: some View {
+        switch update.phase {
+        case .idle:
+            EmptyView()
+        case .working(let text):
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text(text).font(.callout)
+            }
+        case .verified(_, let shortVersion, let build):
+            Banner(text: "Verified: version \(shortVersion ?? "?") (build \(build.map(String.init) ?? "?")). Ready to install. The daemon verifies it again and refuses during a strict session.", style: .info)
+        case .installed:
+            Banner(text: "Update installed in /Applications. Quit FOCUS LOCK and open it again to use the new version. If the release notes list daemon changes, also run: sudo scripts/install-daemon.sh", style: .info)
+        case .failed(let message):
+            Banner(text: message, style: .warning)
         }
     }
 }

@@ -25,7 +25,16 @@ DAEMON_DIR="/Library/Application Support/FocusLock"
 PLIST_SRC="$ROOT/Platforms/macOS/Config/com.focuslock.daemon.plist"
 PLIST_DST="/Library/LaunchDaemons/com.focuslock.daemon.plist"
 
-if [[ ! -f "$DAEMON_SRC" ]]; then
+# DAEMON_SRC may be a daemon bundle (dist/FocusLockDaemon.app, used with the
+# Endpoint Security entitlement) or a plain binary (.build/release/FocusLockDaemon).
+IS_BUNDLE=0
+if [[ -d "$DAEMON_SRC" && "${DAEMON_SRC##*.}" == "app" ]]; then
+    IS_BUNDLE=1
+    if [[ ! -x "$DAEMON_SRC/Contents/MacOS/FocusLockDaemon" ]]; then
+        echo "error: daemon bundle has no executable at $DAEMON_SRC/Contents/MacOS/FocusLockDaemon" >&2
+        exit 1
+    fi
+elif [[ ! -f "$DAEMON_SRC" ]]; then
     echo "error: daemon binary not found at $DAEMON_SRC" >&2
     echo "Build it first on macOS with: swift build -c release" >&2
     exit 1
@@ -54,11 +63,30 @@ echo "Installing directories under /Library/Application Support/FocusLock and /L
 install -d -m 0755 -o root -g wheel "$DAEMON_DIR"
 install -d -m 0755 -o root -g wheel "/Library/Logs/FocusLock"
 
-echo "Installing daemon binary to $DAEMON_DIR/FocusLockDaemon"
-install -m 0755 -o root -g wheel "$DAEMON_SRC" "$DAEMON_DIR/FocusLockDaemon"
+if [[ "$IS_BUNDLE" -eq 1 ]]; then
+    echo "Installing daemon bundle to $DAEMON_DIR/FocusLockDaemon.app"
+    rm -rf "$DAEMON_DIR/FocusLockDaemon.app" "$DAEMON_DIR/FocusLockDaemon"
+    /usr/bin/ditto "$DAEMON_SRC" "$DAEMON_DIR/FocusLockDaemon.app"
+    chown -R root:wheel "$DAEMON_DIR/FocusLockDaemon.app"
+    PROG_PATH="$DAEMON_DIR/FocusLockDaemon.app/Contents/MacOS/FocusLockDaemon"
+else
+    echo "Installing daemon binary to $DAEMON_DIR/FocusLockDaemon"
+    rm -rf "$DAEMON_DIR/FocusLockDaemon.app"
+    install -m 0755 -o root -g wheel "$DAEMON_SRC" "$DAEMON_DIR/FocusLockDaemon"
+    PROG_PATH="$DAEMON_DIR/FocusLockDaemon"
+fi
 
 echo "Installing LaunchDaemon plist to $PLIST_DST"
-install -m 0644 -o root -g wheel "$PLIST_SRC" "$PLIST_DST"
+# The checked-in plist points at the plain binary; rewrite the ProgramArguments
+# path when the daemon bundle is installed.
+/usr/libexec/PlistBuddy -c "Set :ProgramArguments:0 $PROG_PATH" "$PLIST_SRC" >/dev/null 2>&1 || true
+if [[ "$(/usr/libexec/PlistBuddy -c "Print :ProgramArguments:0" "$PLIST_SRC" 2>/dev/null || true)" != "$PROG_PATH" ]]; then
+    sed "s#<string>/Library/Application Support/FocusLock/FocusLockDaemon</string>#<string>$PROG_PATH</string>#" "$PLIST_SRC" > "$PLIST_DST"
+    chmod 0644 "$PLIST_DST"
+    chown root:wheel "$PLIST_DST"
+else
+    install -m 0644 -o root -g wheel "$PLIST_SRC" "$PLIST_DST"
+fi
 
 # Replacing an existing job: boot out first (ignore "not loaded").
 launchctl bootout system/com.focuslock.daemon 2>/dev/null || true

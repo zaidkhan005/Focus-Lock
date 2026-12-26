@@ -351,6 +351,24 @@ final class AppModel: ObservableObject {
         }
     }
 
+    // MARK: - Verified manual update
+
+    /// Asks the daemon to install a verified update bundle from a local path.
+    /// The daemon verifies the bundle again and refuses during a strict
+    /// session. The completion runs on the main queue with nil on success,
+    /// or an error message.
+    func installUpdate(bundlePath: String, completion: @escaping (String?) -> Void) {
+        guard let proxy = proxy() else {
+            completion("The enforcement service is not reachable.")
+            return
+        }
+        proxy.installUpdate(bundlePath: bundlePath) { error in
+            DispatchQueue.main.async {
+                completion(error)
+            }
+        }
+    }
+
     // MARK: - Blocked-page information
 
     /// Asks the daemon why a host is blocked in the active strict session.

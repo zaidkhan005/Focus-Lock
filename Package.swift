@@ -44,7 +44,10 @@ targets += [
     .target(
         name: "FocusLockXPC",
         dependencies: ["FocusLockCore"],
-        path: "Platforms/macOS/Shared"
+        path: "Platforms/macOS/Shared",
+        linkerSettings: [
+            .linkedFramework("Security"),
+        ]
     ),
     .executableTarget(
         name: "FocusLockDaemon",
@@ -53,7 +56,9 @@ targets += [
         linkerSettings: [
             .linkedFramework("Security"),
             .linkedFramework("AppKit"),
+            .linkedFramework("Network"),
             .linkedFramework("NetworkExtension"),
+            .linkedFramework("EndpointSecurity"),
         ]
     ),
     // Network Extension content filter app extension. Packaged as a

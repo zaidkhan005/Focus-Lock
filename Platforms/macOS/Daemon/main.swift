@@ -18,11 +18,9 @@ func daemonLog(_ message: String) {
     FileHandle.standardError.write(Data("[\(formatter.string(from: Date()))] focuslock-daemon: \(message)\n".utf8))
 }
 
-/// Code-signing requirement for XPC clients of the root daemon: the caller
-/// must be the FOCUS LOCK app signed by the same Team ID as this daemon.
-/// Returns nil when the daemon itself has no Team ID (unsigned or ad-hoc
-/// development build).
-func appClientSigningRequirement() -> String? {
+/// Team ID of this daemon's code signature, or nil when the daemon is
+/// unsigned or ad-hoc signed (development build).
+func daemonTeamID() -> String? {
     var selfCode: SecCode?
     guard SecCodeCopySelf([], &selfCode) == errSecSuccess, let code = selfCode else { return nil }
     // SecCodeCopySigningInformation takes static code; resolve the running
@@ -37,6 +35,15 @@ func appClientSigningRequirement() -> String? {
           !teamID.isEmpty else {
         return nil
     }
+    return teamID
+}
+
+/// Code-signing requirement for XPC clients of the root daemon: the caller
+/// must be the FOCUS LOCK app signed by the same Team ID as this daemon.
+/// Returns nil when the daemon itself has no Team ID (unsigned or ad-hoc
+/// development build).
+func appClientSigningRequirement() -> String? {
+    guard let teamID = daemonTeamID() else { return nil }
     return "anchor apple generic and identifier \"\(focusLockAppBundleIdentifier)\" and certificate leaf[subject.OU] = \"\(teamID)\""
 }
 
@@ -83,7 +90,23 @@ do {
     let requirement = appClientSigningRequirement()
     let allowAny = ProcessInfo.processInfo.environment["FOCUSLOCK_XPC_ALLOW_ANY"] == "1"
     let acceptConnections = requirement != nil || allowAny
-    let daemon = DaemonService(service: service, stateDirectory: stateDirectory, acceptConnections: acceptConnections)
+    let daemon = DaemonService(
+        service: service,
+        stateDirectory: stateDirectory,
+        acceptConnections: acceptConnections,
+        teamID: daemonTeamID()
+    )
+
+    // Optional Endpoint Security launch prevention. Without the Apple-granted
+    // entitlement es_new_client fails and the guard stays inactive; the
+    // daemon then keeps polling and terminating prohibited apps after launch.
+    let esGuard = EndpointSecurityGuard(
+        decide: { [weak daemon] bundleID in daemon?.launchDecision(bundleIdentifier: bundleID) ?? false },
+        log: { daemonLog($0) }
+    )
+    let launchPreventionActive = esGuard.start()
+    daemon.setLaunchPreventionActive(launchPreventionActive)
+    daemon.onPolicyStateChanged = { [weak esGuard] in esGuard?.clearCache() }
 
     let listener = NSXPCListener(machServiceName: focusLockDaemonServiceName)
     listener.delegate = daemon

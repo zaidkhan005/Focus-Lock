@@ -29,6 +29,7 @@ echo "Stopping and removing com.focuslock.daemon"
 launchctl bootout system/com.focuslock.daemon 2>/dev/null || true
 rm -f /Library/LaunchDaemons/com.focuslock.daemon.plist
 rm -f "/Library/Application Support/FocusLock/FocusLockDaemon"
+rm -rf "/Library/Application Support/FocusLock/FocusLockDaemon.app"
 
 if [[ "$PURGE" -eq 1 ]]; then
     echo "Deleting local data, database, policy file, logs and logs directory (--purge)."

@@ -70,6 +70,38 @@ public enum BreakReminder {
         let candidate = startedAt.addingTimeInterval(step * interval)
         return candidate <= deadline ? candidate : nil
     }
+
+    /// Returns all reminder times for an active session that fall after `now`
+    /// and not after the deadline, oldest first, at most `limit` entries.
+    /// Used by the app to schedule local notifications. Pure arithmetic; a
+    /// reminder never unlocks or changes the session.
+    public static func reminderTimes(
+        startedAt: Date,
+        deadline: Date,
+        policy: BreakPolicy,
+        now: Date,
+        limit: Int = 48
+    ) -> [Date] {
+        guard limit > 0,
+              policy.mode == .reminderEvery,
+              let intervalMinutes = policy.intervalMinutes,
+              intervalMinutes > 0,
+              deadline > startedAt,
+              now < deadline else {
+            return []
+        }
+        let interval = TimeInterval(intervalMinutes) * 60
+        let elapsed = max(0, now.timeIntervalSince(startedAt))
+        var step = (elapsed / interval).rounded(.down) + 1
+        var result: [Date] = []
+        while result.count < limit {
+            let candidate = startedAt.addingTimeInterval(step * interval)
+            if candidate > deadline { break }
+            result.append(candidate)
+            step += 1
+        }
+        return result
+    }
 }
 
 // MARK: - Application rules
@@ -225,6 +257,10 @@ public struct PolicySnapshot: Codable, Equatable, Sendable {
     public var allowTemporaryExceptions: Bool
     public var loggingEnabled: Bool
     public var breakPolicy: BreakPolicy
+    /// Whether the app may show break reminders as local macOS
+    /// notifications. Optional so snapshots saved before this field existed
+    /// still decode; nil is treated as true.
+    public var notificationsEnabled: Bool?
     public var studyEnvironment: StudyEnvironment?
     public var capturedAt: Date
 
@@ -245,6 +281,7 @@ public struct PolicySnapshot: Codable, Equatable, Sendable {
         self.allowTemporaryExceptions = profile.allowTemporaryExceptions
         self.loggingEnabled = profile.loggingEnabled
         self.breakPolicy = profile.breakPolicy
+        self.notificationsEnabled = profile.notificationsEnabled
         self.studyEnvironment = profile.studyEnvironment
         self.capturedAt = now
     }
