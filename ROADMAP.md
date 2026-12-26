@@ -99,8 +99,8 @@ strict session on the target Mac; documented admin overrides remain.
 - [x] Daemon monitor + terminate source. (Implemented; compiles in macOS CI, not run on a Mac)
 - [ ] Verify NSWorkspace access from the root daemon on macOS; fallback to
       libproc if needed. (Blocked)
-- [ ] Optional Endpoint Security launch prevention (only if Apple grants the
-      entitlement). (Not started; do not depend on it)
+- [x] Optional Endpoint Security launch prevention (only if Apple grants the
+      entitlement). (Implemented; compiles in macOS CI, not run on a Mac; blocked on the Apple-granted entitlement)
 
 Acceptance: prohibited app is terminated within ~2 s of launch during a
 session; allowed apps keep running; health states that launch prevention is
@@ -138,8 +138,9 @@ milliseconds, DB growth bounded by log rotation.
       docs/UNINSTALL.md, docs/TROUBLESHOOTING.md; written, not yet run on a Mac).
 - [x] Release notes and known limitations (docs/RELEASE_NOTES.md; 0.1.0
       unreleased early alpha, source only).
-- [x] Update design with integrity verification (docs/UPDATES.md;
-      scripts/verify-release.sh written, not run on a Mac). No updater exists.
+- [x] Manual, offline in-app updater from a verified signed file plus update
+      design (docs/UPDATES.md; scripts/verify-release.sh written, not run on a
+      Mac). Compiles in macOS CI; not run on a Mac. No online update check.
 - [ ] Free signed and notarized macOS build. (Blocked: needs an Apple
       Developer account and a Mac; scripts/package-macos.sh is written and
       syntax-checked only.)

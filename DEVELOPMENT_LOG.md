@@ -586,3 +586,120 @@ Still not done, and why (do not mark these as done without new evidence):
   design in docs/UPDATES.md; verify script not run on a Mac).
 - CI licence scanner: not implemented (manual audit in
   docs/DEPENDENCY_AUDIT.md).
+
+## 2026-12-26 — Local block page, break notifications, offline updater, ES launch prevention
+
+### Environment
+
+- Same Linux VM (Ubuntu 24.04, Swift 6.1 under `/tmp/swift`). `/tmp` had been
+  wiped by a checkpoint restore; the toolchain was reinstalled the same way.
+- No macOS host, no Apple Developer account.
+
+### What changed
+
+- Core (`Sources/FocusLockCore`):
+  - `Models.swift`: `BreakReminder.reminderTimes(startedAt:deadline:policy:now:limit:)`;
+    `PolicySnapshot.notificationsEnabled: Bool?` (from `Profile.notificationsEnabled`,
+    nil for old snapshots = allowed).
+  - `ApplicationBundle.swift` (new): `bundlePath(forExecutablePath:)`,
+    `isUserFacingApplication(executablePath:)` (bundle inside an
+    `/Applications/` folder), `bundleIdentifier` from `Contents/Info.plist`.
+  - `BlockPageHTML.swift` (new): strict CSP, HTML escaping, remaining-time
+    text, `render(host:info:)` (inline CSS only, no scripts/forms/remote URLs).
+  - `AppVersion.swift` (new): numeric dot-version compare and strictly-newer
+    check for the updater.
+- Tests (`Tests/FocusLockCoreTests/AdditionalFeatureTests.swift`, new, 8 tests):
+  reminder times, snapshot notifications preference + old-JSON decode, bundle
+  path/identifier helpers, `/Applications/` targeting, version compare, block
+  page render/escape/CSP/remaining text.
+- XPC (`Platforms/macOS/Shared/FocusLockXPC.swift`): loopback block page
+  constants (`focusLockBlockPagePort` 47800, `focusLockBlockPageHost`,
+  `focusLockBlockPageURL(forHost:)`), `DaemonStatusPayload.breakNotificationsEnabled`,
+  `installUpdate(bundlePath:reply:)`.
+- New `Platforms/macOS/Shared/UpdateVerifier.swift`: `ownTeamID()`,
+  `verifyAppBundle(at:expectedTeamID:)` (Info.plist identifier
+  `com.focuslock.app`, `SecStaticCodeCheckValidity` strict + all
+  architectures, Team ID from signing information, embedded
+  `.systemextension` entries valid and same Team ID), `version(ofAppBundleAt:)`.
+- New `Platforms/macOS/Daemon/LocalBlockPageServer.swift`: `NWListener` on
+  `127.0.0.1:47800` only; GET `/` and `/blocked?host=…`; 405/404/431;
+  `Content-Security-Policy`, `Cache-Control: no-store`,
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
+  `Connection: close`; calls `BlockPageHTML.render`.
+- New `Platforms/macOS/Daemon/EndpointSecurityGuard.swift`: `es_new_client`,
+  `es_subscribe(AUTH_EXEC)`, `es_respond_auth_result` allow/deny,
+  `es_clear_cache`, `es_delete_client`. Denies only user-facing app bundles
+  with a bundle id (never FOCUS LOCK's own ids) when the daemon's
+  `launchDecision` says no. Without the entitlement it logs the reason and
+  reports inactive.
+- New `Platforms/macOS/Daemon/UpdateInstaller.swift`: verifies the candidate
+  again, copies to `.FOCUS LOCK.app.new-<uuid>` in `/Applications`, verifies
+  the copy, moves the old bundle to `.old-<uuid>`, moves the new one into
+  place, removes the backup; restores the old bundle on failure.
+- `Daemon/DaemonService.swift`: `teamID` init param; `blockPageInfo(forHost:)`
+  and `launchDecision(bundleIdentifier:)` (serial queue, `decideApplication`,
+  fail closed on errors); `setLaunchPreventionActive`; `onPolicyStateChanged`
+  when session/allowlist fingerprint changes; health Application control
+  `ok` only when ES is active, else `degraded`; `installUpdate` XPC refuses
+  without Team ID, during an active session or damaged state, and for
+  non-absolute or `..` paths; status carries `breakNotificationsEnabled`.
+- `Daemon/main.swift`: `daemonTeamID()` shared by the XPC caller requirement
+  and the daemon; creates and starts `EndpointSecurityGuard`, wires
+  `launchDecision` and `clearCache`.
+- App: new `BreakNotificationController.swift` (local notifications from
+  `reminderTimes`, permission request on first use, foreground banners,
+  cancel on session change/end) and `UpdateController.swift` (file chooser,
+  `ditto`/`hdiutil` extraction to a temp dir, `UpdateVerifier`, `AppVersion`,
+  daemon install, temp cleanup). `FocusLockApp.swift`: controllers as
+  environment objects, **FOCUS LOCK → Install Update from File…** menu item
+  and `UpdateSheet`, `.onChange(of: model.status)` feeds the notifications,
+  **Open local block page** button in the blocked-site sheet, block page URL
+  in Diagnostics. `AppModel.installUpdate`; `ProfileEditorView` toggle for
+  `notificationsEnabled`.
+- Config and scripts: `Config/Daemon.entitlements` (ES entitlement),
+  `Config/Daemon-Info.plist` (bundle id `com.focuslock.daemon`);
+  `package-macos.sh` optional `ES_ENABLED=1 DAEMON_PROFILE=…` builds and
+  signs `dist/FocusLockDaemon.app`; `install-daemon.sh` accepts a `.app`
+  bundle and rewrites the LaunchDaemon `ProgramArguments`;
+  `uninstall-daemon.sh` removes `FocusLockDaemon.app`.
+- `Package.swift`: link `Security` in FocusLockXPC; `Network` and
+  `libEndpointSecurity` (`.linkedLibrary`) in FocusLockDaemon.
+- Docs: new `docs/MAC_VERIFICATION.md` (how to build, run, test on a Mac and
+  record results); updated `docs/UPDATES.md`, `docs/BUILDING_MACOS.md`,
+  `docs/TROUBLESHOOTING.md`, `docs/RELEASE_NOTES.md`, `docs/PRIVACY_REVIEW.md`,
+  `ARCHITECTURE.md`, `THREAT_MODEL.md` (rows 10, 17), `ROADMAP.md`, `TASKS.md`.
+
+### Checks run
+
+- Linux (Swift 6.1): `swift test` — **98 tests, 0 failures** (AdditionalFeatureTests 8).
+- `swiftc -parse` on all new/edited macOS Swift files: pass (syntax only).
+- `bash -n` on the three scripts: pass. Plists parsed with Python `plistlib`: pass.
+- macOS CI: first run for this change (51951677060, commit 1c74e80) failed in
+  the macOS job at link time: `EndpointSecurity` is a C library
+  (`libEndpointSecurity.tbd`), not a framework, so
+  `.linkedFramework("EndpointSecurity")` failed. Changed to
+  `.linkedLibrary("EndpointSecurity")` in commit 6983820; the compile itself
+  had no errors.
+- macOS CI result (commit 6983820, run **51951945100**): both jobs completed
+  successfully. `core-linux` (job 160625588337) passed; `core-macos` (job
+  160625588685, `macos-15-intel`) passed — all targets built (FocusLockCore,
+  CSQLite, FocusLockCLI, FocusLockXPC, FocusLockFilter, FocusLockDNSProxy,
+  FocusLockDaemon, FocusLockApp) and the core tests passed on macOS. The job
+  log itself needs a login to read, so the macOS test count was not copied
+  here. This means the new code **compiles** for macOS; it has not been run.
+
+### Not verified / not done
+
+- Nothing new was run on a Mac: the local block page server, break
+  notifications, updater (app and daemon sides), Endpoint Security guard,
+  daemon bundle install and every new button/sheet are untested at runtime.
+- Endpoint Security launch prevention is blocked on the Apple-granted
+  restricted entitlement (and possibly TCC Full Disk Access). Without it the
+  daemon logs the reason and keeps polling + termination.
+- No signed/notarized build; hardware threat tests, bypass tests and
+  performance measurements are still blocked (run-book: docs/MAC_VERIFICATION.md).
+- The macOS content filter still cannot inject a custom page into dropped
+  connections; the local block page is a separate loopback page opened by the
+  user.
+- The daemon is not replaced by the in-app updater; a daemon change still
+  needs `sudo scripts/install-daemon.sh`.

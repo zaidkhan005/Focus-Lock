@@ -1,6 +1,6 @@
 # FOCUS LOCK — Task Status
 
-Updated: 2026-12-25. Statuses: Not started · In progress · Implemented ·
+Updated: 2026-12-26. Statuses: Not started · In progress · Implemented ·
 Tested · Verified · Blocked. "Tested" means an automated test ran and passed.
 "Compiled on macOS CI" means `swift build` built the target in the GitHub
 Actions macOS job; it has not been run on a Mac.
@@ -30,7 +30,7 @@ No local macOS host, no Apple Developer account.
 | --- | --- | --- |
 | SwiftPM package (`FocusLockCore`, `FocusLockCLI`, vendored `CSQLite`) | Tested | Builds clean on Linux with Swift 6.1 |
 | Documentation set | Implemented | README, CONTRIBUTING, AGENTS, PROJECT_BIBLE, ROADMAP, TASKS, DEVELOPMENT_LOG, SECURITY, docs |
-| CI workflow | Implemented | `.github/workflows/ci.yml`: Linux job (build, tests, CLI smoke) and macOS job (`swift build` for all targets, core tests). Last green run: 2026-12-25, run 51786664860 on commit 769625f (90 tests on Linux and macOS, all macOS targets built) |
+| CI workflow | Implemented | `.github/workflows/ci.yml`: Linux job (build, tests, CLI smoke) and macOS job (`swift build` for all targets, core tests). Last green run: 2026-12-26, run 51951945100 on commit 6983820 (98 tests on Linux; macOS job green with all targets built and core tests passing) |
 | Test runner script | Implemented | `scripts/run-tests.sh` (not executable-bit verified in git) |
 
 ## Milestone 2 — Functional local application
@@ -57,8 +57,10 @@ No local macOS host, no Apple Developer account.
 | Global curiosity hotkey outside app | Implemented (compiled on macOS CI) | App/GlobalHotkeyController.swift: Carbon `RegisterEventHotKey` for ⌥⌘I (no Accessibility permission) opens a small capture panel; works while the app runs, in front of another app or without a window. Inactive when the app is not running. Not run on a Mac |
 | Dependency suggestions UI | Implemented (compiled on macOS CI) | Compiles in macOS CI (run 51784903542, commit 81c48d5). App/DependencySuggestionsView in FocusLockApp.swift + sidebar item Dependencies: list of suggestions with status, profile, confidence, related allowed domain, blocked count, apps and explanation; Approve/Reject for pending items. Data through daemon XPC `fetchDependencySuggestions`/`approveDependency`/`rejectDependency`, which call `FocusLockService` (approval is refused during a strict session; rejecting is allowed at any time; core tests). JSON round trip of the payloads with the daemon date strategy: core test. Not run on a Mac |
 | Temporary exception control in app | Implemented (compiled on macOS CI) | Compiles in macOS CI (run 51785740548, commit b1ae758). Dashboard **Temporary exception…** sheet (one exact host, shown only when the frozen profile allows temporary exceptions) and list of granted exceptions with end time. Daemon XPC `grantTemporaryException` calls `FocusLockService.grantTemporaryException` (core tests: refused when the profile does not allow it, exact host only, never outlives the session), rewrites the policy file at once and logs the grant. Status payload carries `allowTemporaryExceptions` and `temporaryExceptions`. Not run on a Mac |
-| Blocked-site info sheet in app | Implemented (compiled on macOS CI) | Compiles in macOS CI (run 51786664860, commit 769625f). Dashboard **Why is a site blocked?…** sheet for an active session: calls daemon XPC `blockedPageInfo` → `FocusLockService.blockedPageInfo` and shows domain, message, profile, blocking rule, remaining time and whether temporary exceptions are allowed; offers Capture as curiosity and, when allowed, Grant temporary exception. `BlockedPageInfo` is now `Codable` (round trip tested with the daemon date strategy). Read-only lookup. Not run on a Mac |
-| Break reminders UI | Implemented (compiled on macOS CI) | `BreakReminder.nextReminder` (core, 2 tests): Dashboard shows the next reminder time for an active session from the frozen break policy; app-window only, never unlocks |
+| Blocked-site info sheet in app | Implemented (compiled on macOS CI) | Compiles in macOS CI (run 51951945100, commit 6983820). Dashboard **Why is a site blocked?…** sheet for an active session: calls daemon XPC `blockedPageInfo` → `FocusLockService.blockedPageInfo` and shows domain, message, profile, blocking rule, remaining time and whether temporary exceptions are allowed; offers Capture as curiosity, Grant temporary exception (when allowed) and **Open local block page**. `BlockedPageInfo` is now `Codable` (round trip tested with the daemon date strategy). Read-only lookup. Not run on a Mac |
+| Break reminders UI | Implemented (compiled on macOS CI) | `BreakReminder.nextReminder` (core, 2 tests): Dashboard shows the next reminder time for an active session from the frozen break policy; never unlocks |
+| Break reminders as local macOS notifications | Implemented (compiled on macOS CI) | `BreakReminder.reminderTimes` (core; tests `testReminderTimesAreOrderedAndBoundedByDeadline`, `testReminderTimesMatchNextReminderAndStopAtDeadline`), `Profile.notificationsEnabled` with default true and old-snapshot decode test. `App/BreakNotificationController.swift` schedules local `UserNotifications` for an active session when `breakNotificationsEnabled` is not false, asks permission the first time, shows banners in the foreground, and cancels on session end/change. Toggle in the profile editor. Not run on a Mac |
+| Local block page (loopback server) | Implemented (compiled on macOS CI) | `BlockPageHTML.render` (core; tests for render, escaping, CSP, remaining text). `Daemon/LocalBlockPageServer.swift` binds 127.0.0.1:47800 only; GET `/` and `/blocked?host=…`; 405/404/431 handling; strict CSP, no-store, nosniff, no-referrer; read-only. App button **Open local block page** in the blocked-site sheet; Diagnostics shows the URL. Not run on a Mac |
 
 ## Milestone 3 — Real website enforcement
 
@@ -101,7 +103,7 @@ No local macOS host, no Apple Developer account.
 | Application allowlist policy + network denial for blocked app | Tested | |
 | Daemon monitoring + termination | Implemented (compiled on macOS CI) | NSWorkspace; not run on a Mac; fallback to libproc if needed |
 | Verify daemon can enumerate/terminate apps in all login states | Blocked | Q3 |
-| Endpoint Security launch prevention | Not started | Needs Apple-granted restricted entitlement; not depended on |
+| Endpoint Security launch prevention | Implemented (compiled on macOS CI) | `Daemon/EndpointSecurityGuard.swift`: `es_new_client` + `es_subscribe(AUTH_EXEC)`; denies user-facing app bundles (inside `/Applications/`) with a bundle id when the frozen policy enforces the app allowlist, via `daemon.launchDecision` → `FocusLockService.decideApplication` (logged, fail closed on errors); allows everything else; clears the ES cache on session/allowlist change; deletes the client on stop. `ApplicationBundle` helpers tested in core (`testBundlePathAndIdentifierFromExecutablePath`, `testOnlyApplicationsFolderBundlesAreLaunchPreventionTargets`). Daemon bundle `Platforms/macOS/Config/Daemon-Info.plist` + `Daemon.entitlements`; `package-macos.sh` `ES_ENABLED=1 DAEMON_PROFILE=…`; `install-daemon.sh` accepts the bundle. Health shows Application control `ok` only when the client really started, else `degraded`. Linked with `.linkedLibrary("EndpointSecurity")` (C library, fixed from framework link error in run 51951677060). **Blocked on Apple-granted restricted entitlement**; not run on a Mac |
 
 ## Milestone 6 — Study environment
 
@@ -129,9 +131,9 @@ No local macOS host, no Apple Developer account.
 | Task | Status |
 | --- | --- |
 | Signed, notarized free build | Blocked (no Apple Developer account / Mac) |
-| Install / uninstall / troubleshooting guides | Implemented (documented, not run on a Mac) | docs/INSTALL.md, docs/UNINSTALL.md, docs/TROUBLESHOOTING.md, docs/BUILDING_MACOS.md; install/uninstall/package scripts written |
+| Install / uninstall / troubleshooting guides | Implemented (documented, not run on a Mac) | docs/INSTALL.md, docs/UNINSTALL.md, docs/TROUBLESHOOTING.md, docs/BUILDING_MACOS.md, docs/MAC_VERIFICATION.md (run-book for Mac build, tests, threat tests and performance measurement); install/uninstall/package scripts written |
 | Release notes and known limitations | Implemented (documented) | docs/RELEASE_NOTES.md: 0.1.0 unreleased early alpha, source only, known limitations |
-| Update mechanism with integrity verification | In progress (design + verify script) | docs/UPDATES.md design (manual, transparent, no auto-update, no phone-home) and `scripts/verify-release.sh` (codesign/spctl/Team ID check of app and embedded extensions; syntax-checked, not run on a Mac). No updater exists yet |
+| Update mechanism with integrity verification | Implemented (compiled on macOS CI) | Manual, offline in-app updater: **FOCUS LOCK → Install Update from File…** (`App/UpdateController.swift`, `Shared/UpdateVerifier.swift`, `Daemon/UpdateInstaller.swift`, core `AppVersion` with test). Verifies identifier, strict signature, Team ID of the running app, embedded extensions signed by the same Team ID, strictly newer version; daemon verifies again and refuses during a strict session or damaged state; swaps bundle with backup/rollback. No network access. Not run on a Mac; docs/UPDATES.md updated |
 
 ## Known blockers
 

@@ -2,10 +2,11 @@
 
 Status: **manual, untested procedure.** The macOS targets compile in the
 GitHub Actions macOS CI job (`swift build`, macOS 15) and the core tests pass
-there (89 tests, 2026-12-25, run 51781762393). The packaging, signing and
-runtime steps on this page have **not** been run on a Mac. Do not treat this
-page as verified instructions until DEVELOPMENT_LOG.md records a successful
-run on hardware.
+there (2026-12-26, run 51951945100, commit 6983820). The packaging, signing
+and runtime steps on this page have **not** been run on a Mac. Do not treat
+this page as verified instructions until DEVELOPMENT_LOG.md records a
+successful run on hardware. For a step-by-step test run, see
+[MAC_VERIFICATION.md](MAC_VERIFICATION.md).
 
 `scripts/package-macos.sh` automates steps 2 and 3 (plus optional
 notarization) and `scripts/verify-release.sh` verifies a signed build. Both
@@ -20,6 +21,9 @@ Requirements:
   certificate, and Developer ID provisioning profiles for the app and both
   system extensions with the Network Extension capability. Replace
   `TEAMID` everywhere below.
+- Optional, for Endpoint Security launch prevention: Apple's grant of the
+  restricted entitlement `com.apple.developer.endpoint-security.client` and a
+  Developer ID provisioning profile that contains it.
 - Administrator access on the test Mac.
 
 > Without a signing identity the content filter and DNS proxy entitlements are
@@ -87,11 +91,42 @@ codesign -s "Developer ID Application: NAME (TEAMID)" -f --timestamp -o runtime 
 
 Then notarize and staple according to Apple's current notarization workflow.
 
+### 3b. Daemon bundle with Endpoint Security launch prevention (optional)
+
+Endpoint Security needs the restricted entitlement
+`com.apple.developer.endpoint-security.client`. macOS honours this
+entitlement only when a provisioning profile embedded in an app-like bundle
+carries it, so the daemon is installed as `FocusLockDaemon.app`:
+
+```
+dist/FocusLockDaemon.app/Contents/
+  Info.plist                  <- Config/Daemon-Info.plist (id com.focuslock.daemon)
+  MacOS/FocusLockDaemon
+  embedded.provisionprofile   <- Developer ID profile with the ES entitlement
+```
+
+`ES_ENABLED=1 DAEMON_PROFILE=/path/profile scripts/package-macos.sh` builds and
+signs this bundle with `Platforms/macOS/Config/Daemon.entitlements`.
+`sudo scripts/install-daemon.sh dist/FocusLockDaemon.app` installs it under
+`/Library/Application Support/FocusLock/FocusLockDaemon.app` and points the
+LaunchDaemon plist at its executable. macOS may require Full Disk Access
+(TCC) for the daemon; if the client does not start, the daemon log says so and
+launch prevention stays inactive (polling + termination keep running, health
+shows Application control as degraded).
+
+### 3c. Manual update from a signed file
+
+The app menu **FOCUS LOCK → Install Update from File…** installs a newer
+signed bundle chosen by the user (`.zip`, `.dmg` or `.app`). The app and the
+daemon verify the signature, Team ID, embedded extensions and version; the
+daemon refuses while a strict session is active. See [UPDATES.md](UPDATES.md).
+
 ## 4. Install the daemon and files
 
 The intended route is `sudo scripts/install-daemon.sh` (see
-[INSTALL.md](INSTALL.md)), which signs-checks the daemon and runs the
-commands below. Manual equivalent:
+[INSTALL.md](INSTALL.md)). Pass `dist/FocusLockDaemon.app` when the daemon
+was built with the Endpoint Security entitlement. The script checks the
+signature and runs the commands below. Manual equivalent:
 
 ```sh
 sudo mkdir -p "/Library/Application Support/FocusLock" "/Library/Logs/FocusLock"

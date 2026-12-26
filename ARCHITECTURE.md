@@ -162,7 +162,9 @@ Detailed in ADR-0003. Summary:
   starts inside it.
 - `BreakPolicy` never releases restrictions; breaks only affect study prompts
   and notifications. The app shows the next reminder time in the Dashboard
-  for an active session (app-window only; nothing else is sent).
+  and, when the frozen profile allows it, schedules local macOS notifications
+  for the remaining reminder times (`BreakReminder.reminderTimes`). Nothing
+  else is sent and nothing unlocks.
 
 ## 7. Rule semantics
 
@@ -342,3 +344,37 @@ closed; the enforcement loop continues) unless the development variable
   emergency recovery sheet with a mandatory reason.
 - None of these UI paths exists yet on a Mac runtime; they are compiled in
   the macOS CI job only.
+
+## 17. New macOS components (local block page, notifications, updater, ES)
+
+- **Local block page** (`Daemon/LocalBlockPageServer.swift`): the daemon runs
+  an `NWListener` bound to `127.0.0.1:47800` only. It answers `GET /` and
+  `GET /blocked?host=…` with `BlockPageHTML.render` (core, tested on Linux),
+  headers `Content-Security-Policy` (no scripts, no forms, no remote URLs),
+  `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`,
+  `Referrer-Policy: no-referrer`. Other methods get 405, other paths 404,
+  oversized requests 431. It never changes state. The app opens it from the
+  **Why is a site blocked?…** sheet. macOS content filters cannot inject a
+  page into blocked connections, so the filter still drops the flow.
+- **Break notifications** (`App/BreakNotificationController.swift`): local
+  `UserNotifications` requests scheduled from `reminderTimes` for an active
+  session when the frozen profile preference is on; cancelled when the
+  session changes or ends. Title and fixed text only. Never unlocks.
+- **Manual updater** (`Shared/UpdateVerifier.swift`,
+  `Daemon/UpdateInstaller.swift`, `App/UpdateController.swift`, core
+  `AppVersion`): **FOCUS LOCK → Install Update from File…** verifies a locally
+  selected bundle (identifier, strict signature, Team ID = running app,
+  embedded extensions with same Team ID, newer version), then XPC
+  `installUpdate` makes the daemon verify it again, refuse during a strict
+  session or damaged state, and swap the bundle in `/Applications` with a
+  backup and rollback. No network access.
+- **Endpoint Security launch prevention**
+  (`Daemon/EndpointSecurityGuard.swift`): optional `es_new_client` +
+  `es_subscribe(AUTH_EXEC)`. A denial is requested only for user-facing app
+  bundles (inside an `/Applications/` folder) with a bundle identifier and
+  only when the frozen policy enforces the application allowlist; the
+  decision comes from `FocusLockService.decideApplication` (logged). The ES
+  cache is cleared whenever the session/allowlist state changes. Without the
+  Apple-granted entitlement the guard stays inactive and health reports
+  Application control as degraded; the polling + termination mechanism
+  continues.

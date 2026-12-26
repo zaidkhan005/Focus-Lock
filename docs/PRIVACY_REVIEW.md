@@ -36,8 +36,26 @@ same local database (or a path you pass with `--db`).
   resolvers configured on the Mac. That is user DNS traffic, not telemetry;
   no copy is stored or sent anywhere else. DNS query contents are not logged
   as a whole: decision records contain the queried host, not the response.
+- The **local block page** is the only listening socket: the daemon binds
+  TCP 47800 on `127.0.0.1` only and answers `GET /` and `GET /blocked?host=…`
+  with a static page (inline CSS only, strict Content-Security-Policy, no
+  scripts, no forms, no remote URLs, `Cache-Control: no-store`). Other methods
+  get 405, other paths 404. It is read-only and cannot change policy. No
+  request data is logged or sent anywhere.
+- The **manual updater** downloads nothing and makes no network request. It
+  reads a file the user selects (`.zip`, `.dmg` or `.app`), checks the code
+  signature and Team ID locally, copies the bundle to a temporary directory
+  and, after the daemon installs it, removes the temporary copy. The chosen
+  path is local data only.
+- **Break notifications** are local notifications scheduled by the app on
+  this Mac (`UserNotifications`, title and fixed text only: no browsing data,
+  no host names, no app names). They are removed when the session ends.
 - System extensions are sandboxed by macOS; their entitlements are only the
-  Network Extension roles in `Platforms/macOS/Config/*.entitlements`.
+  Network Extension roles in `Platforms/macOS/Config/*.entitlements`. The
+  daemon uses the Endpoint Security entitlement only when the build enables
+  it (`Platforms/macOS/Config/Daemon.entitlements`) and receives executable
+  paths of launched applications for allow/deny decisions; nothing is sent
+  off the Mac.
 
 ## Visibility and transparency
 
@@ -57,7 +75,12 @@ same local database (or a path you pass with `--db`).
 
 - Administrator approval for the two system extensions and their Network
   Extension configurations (required for network filtering).
-- No Accessibility permission, no Full Disk Access, no Screen Recording, no
+- Notification permission for break reminders (optional; the app asks only
+  when a session with break reminders starts, and works without it).
+- Endpoint Security launch prevention needs the Apple-granted restricted
+  entitlement; macOS may also require Full Disk Access (TCC) for the daemon
+  bundle. Without the entitlement the daemon does not use Endpoint Security.
+- No Accessibility permission, no Screen Recording, no
   camera/microphone/location/contacts/calendars.
 - No LaunchAgent; one root LaunchDaemon (`com.focuslock.daemon`).
 
